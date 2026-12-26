@@ -46,6 +46,20 @@ export function toast(text: string, action?: { label: string; run: () => void },
   changed();
 }
 
+/** Where a menu for what's being typed goes: under the line, or over it where there's more room, and no taller than that room. */
+export interface Beside { x: number; y: number; above: boolean; room: number }
+export function besideLine(line: { left: number; top: number; bottom: number }): Beside {
+  const v = visualViewport; // what a phone's keyboard leaves
+  const top = v?.offsetTop ?? 0;
+  const over = line.top - top - 14, under = top + (v?.height ?? innerHeight) - line.bottom - 14; // 6 from the line, 8 from the edge
+  const above = under < 320 && over > under;
+  return { x: line.left, y: above ? line.top - 6 : line.bottom + 6, above, room: Math.max(0, above ? over : under) };
+}
+export const besideStyle = (b: Beside, width: number) => ({
+  left: `${Math.max(8, Math.min(b.x, innerWidth - width - 8))}px`, maxHeight: `min(420px, 70vh, ${b.room}px)`,
+  ...(b.above ? { bottom: `${innerHeight - b.y}px` } : { top: `${b.y}px` }),
+});
+
 /** Mount once: draws whatever is open. */
 export function Overlays() {
   const [, bump] = useState(0);

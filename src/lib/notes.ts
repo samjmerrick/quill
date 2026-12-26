@@ -232,6 +232,13 @@ export function noteText(doc: Y.Doc): string {
 
 export interface Hit { note: Note; where: 'title' | 'text'; snippet: string; at: number; len: number }
 
+/** The first 160 characters of a text, ending on a whole word (but not before `keep`) and with "…" if there's more. */
+function cut(text: string, keep = 0): string {
+  if (text.length <= 160) return text;
+  const space = text.slice(0, 161).search(/\s\S*$/);
+  return `${text.slice(0, space > keep ? space : 160).replace(/[\s·]+$/, '')}…`;
+}
+
 /** Notes whose title or text has every word of the query, titles first, then most recent. */
 export function search(t: Tree, text: (id: string) => string, query: string): Hit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -250,12 +257,11 @@ export function search(t: Tree, text: (id: string) => string, query: string): Hi
     let len = 0;
     if (first >= 0) {
       const start = Math.max(0, body.lastIndexOf('\n', first) + 1, first - 60);
-      const end = Math.min(body.length, start + 160);
-      snippet = (start > 0 && body[start - 1] !== '\n' ? '…' : '') + body.slice(start, end).replace(/\n/g, ' · ');
       const w = words.find((x) => lower.indexOf(x) === first)!;
+      snippet = (start > 0 && body[start - 1] !== '\n' ? '…' : '') + cut(body.slice(start), first - start + w.length - 1).replace(/\n/g, ' · ');
       at = snippet.toLowerCase().indexOf(w);
       len = w.length;
-    } else snippet = body.slice(0, 160).replace(/\n/g, ' · ');
+    } else snippet = cut(body).replace(/\n/g, ' · ');
     hits.push({ note, where: inTitle ? 'title' : 'text', snippet, at, len, rank: inTitle ? 0 : 1 });
   }
   return hits.sort((a, b) => a.rank - b.rank || byRecent(a.note, b.note));

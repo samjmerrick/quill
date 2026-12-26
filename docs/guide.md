@@ -108,7 +108,7 @@ page** or a template, copied with the pages inside it.
 ## Databases
 
 A database is a table in which each row is a page. Type `/database – inline` for one in the text, or
-`/database – full page` for a link to one that opens as a page of its own, wider than the text. **Open** a row to write
+`/database – full page` for a link to one that opens as a page of its own, wider than the text. **Open** a row (**›** on a phone) to write
 in it, with its values listed above the text.
 
 A database is a kind of page, so it's listed in the sidebar under the page it's in (its rows aren't). Deleting a row or

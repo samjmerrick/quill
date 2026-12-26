@@ -83,4 +83,20 @@ describe('search', () => {
     expect(hits[1].snippet.slice(hits[1].at, hits[1].at + hits[1].len)).toBe('garden');
     expect(search(readTree(tree), (id) => noteText(docs.get(id)!), 'eggs roses')).toEqual([]);
   });
+
+  it('ends a long preview on a whole word, with "…"', () => {
+    const tree = new Y.Doc();
+    const long = `seeds ${'potatoes '.repeat(30)}`.trim();
+    const texts: Record<string, string> = {};
+    const add = (title: string, text: string) => { texts[createNote(tree, '', title)] = text; };
+    add('Long', long);
+    add('Exact', `seeds ${'x'.repeat(154)}`);
+    add('One word', `seeds${'x'.repeat(200)}`);
+    const by = Object.fromEntries(search(readTree(tree), (id) => texts[id] ?? '', 'seeds').map((h) => [h.note.title, h.snippet]));
+    expect(by.Long).toMatch(/^seeds (potatoes )+potatoes…$/);
+    expect(by.Long.length).toBeLessThanOrEqual(161);
+    expect(by.Exact).toBe(`seeds ${'x'.repeat(154)}`);
+    expect(by['One word']).toBe(`seeds${'x'.repeat(155)}…`);
+    expect(search(readTree(tree), (id) => texts[id] ?? '', 'long')[0].snippet).toBe(by.Long); // found by its title
+  });
 });
