@@ -269,7 +269,7 @@ test('an app that shows the account screens itself gets them as data', async (t)
   assert.equal((await change('not the password')).field, 'password');
   assert.deepEqual(await change(GOOD), { status: 200 });
   assert.equal((await member.who()).email, 'member@example.com');
-  assert.deepEqual([(await change('no')).status, (await change('no')).status, (await change('no')).status], [403, 403, 429]);
+  assert.deepEqual([(await change('no')).status, (await change('no')).status, (await change('no')).status, (await change('no')).status], [403, 403, 403, 429]);
   assert.deepEqual(await ask(member, `/people/${self}/remove`, {}), { status: 200 });
   assert.equal(await owner.who(), null);
 });

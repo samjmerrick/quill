@@ -868,7 +868,7 @@ function SelectionBar({ s, doc, items, box, edit, remove, duplicate, front, back
             {BOARD_COLOURS.map((c) => <button type="button" class={`wb-sw${c === colour ? ' on' : ''}`} style={{ background: `var(--wb-${c}-bg)`, borderColor: `var(--wb-${c})` }}
               aria-label={COLOUR_NAME[c]} title={COLOUR_NAME[c]} onClick={() => { all({ colour: c }); close(); }} />)}
           </div>
-        ), e.currentTarget, true)}>
+        ), e.currentTarget)}>
           <span class="wb-sw" style={{ background: `var(--wb-${colour}-bg)`, borderColor: `var(--wb-${colour})` }} /><span>Colour</span>
         </button>
       )}

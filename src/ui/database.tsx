@@ -96,8 +96,8 @@ export function Cell({ s, db, col, row, full }: { s: Session; db: string; col: C
     case 'relation':
       return (
         <div class="cell-pick cell-rel" role="button" tabIndex={0} aria-label={`${colName(col)}: choose rows`}
-          onClick={(e) => { if (!(e.target as Element).closest('a')) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element, true); }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element, true); }}>
+          onClick={(e) => { if (!(e.target as Element).closest('a')) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element); }}>
           {((v as string[] | undefined) ?? []).map((r) => (
             <a class="chip chip-page" key={r} href={notePath(r)} onClick={(e) => { e.preventDefault(); navigate(notePath(r)); }}><PageIcon n={s.read.notes.get(r)} size={12} /><span class="ell">{col.label?.(r)}</span></a>
           ))}
@@ -114,7 +114,7 @@ export function Cell({ s, db, col, row, full }: { s: Session; db: string; col: C
     default: {
       const picked = [v].flat().filter((x): x is string => typeof x === 'string');
       return (
-        <button type="button" class="cell-pick" aria-label={col.name} onClick={(e) => openPopover((close) => <Choices db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget, true)}>
+        <button type="button" class="cell-pick" aria-label={col.name} onClick={(e) => openPopover((close) => <Choices db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget)}>
           <OptChips col={col} v={picked} />
         </button>
       );
@@ -154,7 +154,7 @@ function Choices({ db, colId, rowId, close }: { db: string; colId: string; rowId
     setName('');
   };
   return (
-    <div class="pop-body">
+    <div class="pop-body mid">
       <h2 class="pop-title">{col.name || TYPE_LABEL[col.type]}</h2>
       <div class="move-list" role="listbox" aria-multiselectable={multi}>
         {col.options.map((o) => [
@@ -190,7 +190,7 @@ const scrollTo = (id: string) => setTimeout(() => document.querySelector(`th[dat
 /** The column types to add, two to a row. A relation, rollup or formula opens its set-up straight away. */
 function addColumnMenu(s: Session, db: string, at: Element) {
   openPopover((close) => (
-    <div class="pop-body">
+    <div class="pop-body wide">
       <h2 class="pop-title">Add a column</h2>
       <div class="type-grid" role="menu">
         {COLUMN_TYPES.map((t) => (
@@ -232,9 +232,9 @@ function askRemove(s: Session, db: string, col: Column, at: Element) {
   const other = col.type === 'relation' ? s.read.notes.get(col.target ?? '') : undefined;
   const pair = other && !col.back ? columnsOf(s.treeDoc, other.id).find((c) => c.id === col.pair) : undefined;
   openPopover((close) => (
-    <div class="pop-body">
-      <p class="pop-title">Remove “{colName(col)}”{isComputed(col.type) ? '' : ' and its values'} from every row?{pair && other ? ` Its matching column “${colName(pair)}” on ${title(other)} goes too.` : ''}</p>
-      <form class="pop-form" onSubmit={(e) => { e.preventDefault(); close(); removeColumn(s.treeDoc, db, col); }}>
+    <div class="pop-body ask">
+      <p class="pop-ask">Remove “{colName(col)}”{isComputed(col.type) ? '' : ' and its values'} from every row?{pair && other ? ` Its matching column “${colName(pair)}” on ${title(other)} goes too.` : ''}</p>
+      <form class="pop-form pop-foot" onSubmit={(e) => { e.preventDefault(); close(); removeColumn(s.treeDoc, db, col); }}>
         <button type="button" class="btn" onClick={close}>Cancel</button>
         <button type="submit" class="btn danger">Remove</button>
       </form>
@@ -252,7 +252,7 @@ function PropMenu({ db, colId, rowId, at, close }: { db: string; colId: string; 
   if (!col) return <p class="menu-empty">This property isn't here any more.</p>;
   const then = (fn: () => void) => () => { close(); fn(); };
   return (
-    <div class="pop-body prop-menu">
+    <div class={`pop-body prop-menu${types ? ' wide' : ' mid'}`}>
       <div class="prop-head">
         <button type="button" class="prop-icbtn" title="Change icon" aria-label="Change icon" onClick={() => { close(); changeIcon(s, db, col, at); }}><ColIcon col={col} size={16} /></button>
         <input ref={input} class="field" value={col.name} placeholder={TYPE_LABEL[col.type]} aria-label="Property name"
@@ -304,7 +304,7 @@ function RelationSetup({ db, colId, close }: { db: string; colId?: string; close
     close();
   };
   return (
-    <form class="pop-body setup" onSubmit={(e) => { e.preventDefault(); done(); }}>
+    <form class="pop-body wide setup" onSubmit={(e) => { e.preventDefault(); done(); }}>
       <h2 class="pop-title">{col ? `${colName(col)} · relation` : 'New relation'}</h2>
       <label class="setup-row"><span>{col?.back ? 'Links from' : 'Links to'}</span>
         <select class="field" value={target} disabled={!!col} aria-label="Links to" onChange={(e) => {
@@ -319,7 +319,7 @@ function RelationSetup({ db, colId, close }: { db: string; colId?: string; close
       {(!col || pair) && <label class="setup-row"><span>Show on {target === db ? 'this database' : title(other)} as</span><input class="field" value={back} aria-label="Matching column name" onInput={(e) => setBack(e.currentTarget.value)} /></label>}
       {col && !pair && <p class="muted view-note">One-way: the matching column on {title(other)} was removed.</p>}
       {!col && <p class="muted view-note">Links show on both databases.</p>}
-      <div class="pop-form setup-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="submit" class="btn pri" disabled={!other}>{col ? 'Done' : 'Add relation'}</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="submit" class="btn pri" disabled={!other}>{col ? 'Done' : 'Add relation'}</button></div>
     </form>
   );
 }
@@ -338,7 +338,7 @@ function RollupSetup({ db, colId, close }: { db: string; colId: string; close: (
   const calcs = CALCS.filter((c) => c === 'count' || c === 'count_values' || c === 'show' || (calcKind(c) === 'number' ? kind === 'number' || kind === 'formula' : kind === 'date'));
   const save = (patch: { rel?: string; of?: string; fn?: Calc }) => setRollup(s.treeDoc, db, col, patch);
   return (
-    <div class="pop-body setup">
+    <div class="pop-body wide setup">
       <h2 class="pop-title">{colName(col)} · rollup</h2>
       <label class="setup-row"><span>Name</span><input class="field" value={col.name} aria-label="Column name" onInput={(e) => renameColumn(s.treeDoc, db, col, e.currentTarget.value)} /></label>
       {!rels.length && <p class="muted view-note">A rollup reads through a relation: add a relation column first.</p>}
@@ -359,7 +359,7 @@ function RollupSetup({ db, colId, close }: { db: string; colId: string; close: (
           {calcs.map((c) => <option value={c} key={c}>{CALC_LABEL[c]}</option>)}
         </select>
       </label>
-      <div class="pop-form setup-foot"><button type="button" class="btn pri" onClick={close}>Done</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn pri" onClick={close}>Done</button></div>
     </div>
   );
 }
@@ -388,7 +388,7 @@ export function FormulaEditor({ db, colId, rowId, close }: { db: string; colId: 
   };
   const save = () => { if (draft !== col.formula) setFormula(s.treeDoc, db, col, draft); close(); };
   return (
-    <div class="pop-body setup fx">
+    <div class="pop-body wide setup fx">
       <h2 class="pop-title">{colName(col)} · formula</h2>
       <div class="fx-box">
         <pre class="fx-hl" aria-hidden="true">{toks.map((t, i) => {
@@ -408,7 +408,7 @@ export function FormulaEditor({ db, colId, rowId, close }: { db: string; colId: 
       <div class="fx-help fns">
         {['+ − × ÷', ...FUNCTIONS].map((f) => <button type="button" class="fx-chip" key={f} onClick={() => insert(f === '+ − × ÷' ? ' + ' : f)}>{f}</button>)}
       </div>
-      <div class="pop-form setup-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="button" class="btn pri" onClick={save}>Done</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="button" class="btn pri" onClick={save}>Done</button></div>
     </div>
   );
 }
@@ -431,7 +431,7 @@ function LinkPicker({ db, colId, rowId, close }: { db: string; colId: string; ro
     setQ('');
   };
   return (
-    <div class="pop-body">
+    <div class="pop-body mid">
       <h2 class="pop-title">{colName(col)} · {title(target)}</h2>
       <input class="field" placeholder={`Find a row in ${title(target)}…`} aria-label="Find a row" value={q} onInput={(e) => setQ(e.currentTarget.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (shown[0]) toggleLink(s.treeDoc, rowId, col, shown[0].id, !linked.has(shown[0].id)); else if (needle) add(); } }} />
@@ -590,7 +590,7 @@ export function RowProps({ s, row }: { s: Session; row: Note }) {
           <div class="prop" key={c.id}>
             <dt>
               <button type="button" class="prop-name" title={`${colName(c)} · ${TYPE_LABEL[c.type]}`} aria-label={`${colName(c)} (${TYPE_LABEL[c.type]}): rename, change type, more`}
-                onClick={(e) => { const at = e.currentTarget; openPopover((close) => <PropMenu db={db.id} colId={c.id} rowId={row.id} at={at} close={close} />, at, true); }}>
+                onClick={(e) => { const at = e.currentTarget; openPopover((close) => <PropMenu db={db.id} colId={c.id} rowId={row.id} at={at} close={close} />, at); }}>
                 <span class="prop-ic"><ColIcon col={c} /></span><span class="ell">{colName(c)}</span>
               </button>
             </dt>
