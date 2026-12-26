@@ -1,0 +1,47 @@
+{
+  "name": "quill",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && vite build -c vite.server.config.ts",
+    "start": "node dist-server/main.js",
+    "test": "vitest run",
+    "test:session": "node --test session/test/*.test.js",
+    "test:sync": "node scripts/with-quill.mjs vitest run --config vitest.sync.config.ts",
+    "test:e2e": "node scripts/with-quill.mjs node scripts/e2e.mjs",
+    "third-party": "node scripts/third-party.mjs",
+    "pictures": "node scripts/pictures.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-collaboration": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extension-placeholder": "^3.35.1",
+    "@tiptap/extension-table": "^3.35.1",
+    "@tiptap/markdown": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/y-tiptap": "^3.3.1",
+    "eventsource": "^5.1.7",
+    "katex": "^0.16.47",
+    "pocketbase": "^0.29.0",
+    "preact": "^11.2.0",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/katex": "^0.16.8",
+    "@types/node": "^22.20.7",
+    "fake-indexeddb": "^6.2.8",
+    "playwright-core": "^1.65.2",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^3.2.7"
+  }
+}

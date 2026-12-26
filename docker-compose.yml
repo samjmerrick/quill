@@ -1,0 +1,25 @@
+# `docker compose up`, then open http://localhost:8000 and enter the setup code from the log.
+services:
+  quill:
+    image: ghcr.io/samjmerrick/quill:latest
+    build: . # used only when the image can't be downloaded, or with --build
+    restart: unless-stopped
+    ports:
+      # Only this computer can connect. Put a reverse proxy with HTTPS in front for anything else.
+      - "127.0.0.1:${PORT:-8000}:8000"
+    environment: # docs/hosting.md, "Settings"
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-8000}}
+      INSTANCE_LABEL: ${INSTANCE_LABEL:-}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-0}
+      TRUSTED_PROXY_HEADER: ${TRUSTED_PROXY_HEADER:-}
+      MCP_REDIRECT_URLS: ${MCP_REDIRECT_URLS:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
+      ADMIN_UI: ${ADMIN_UI:-}
+      DEMO: ${DEMO:-}
+    volumes:
+      - quill-data:/data # every note and file, and a nightly copy in backups/
+volumes:
+  quill-data:

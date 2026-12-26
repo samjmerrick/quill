@@ -1,0 +1,28 @@
+#!/bin/sh
+# Quill's commands, in its container: `docker compose exec quill quill people list`
+#   serve                      run Quill (what the container does)
+#   people <command>           list people, add one, make a password link, change a role, remove one
+#   sample-data                fill an empty data folder with invented notes, for DEMO=1
+#   restore <backup.zip>       go back to a copy in backups/. Stop Quill first (docs/hosting.md, "Backups")
+#   admin <email> <password>   make an account for PocketBase's own admin page (needs ADMIN_UI=1)
+set -eu
+app=${QUILL_HOME:-$(cd "$(dirname "$0")/.." && pwd)}
+data=${DATA_DIR:-/data}
+pb() {
+  exec "${PB_BIN:-$app/bin/pocketbase}" "$@" --dir="$data" --migrationsDir="$app/pocketbase/migrations" --hooksDir="$app/pocketbase/hooks" --hooksWatch=false --automigrate=false --dev=false
+}
+# Held for as long as something runs on the data, so that a second one can't start on it.
+alone() {
+  exec 9>"$data/.lock"
+  flock -n 9 || { echo "Quill is running on $data. Stop it first." >&2; exit 1; }
+}
+command=${1:-serve}
+[ $# -eq 0 ] || shift
+case $command in
+  serve) alone; exec node "$app/server/main.js" ;;
+  sample-data) alone; exec node "$app/server/sample-data.js" ;;
+  restore) alone; exec node "$app/server/restore-command.js" "$@" ;;
+  people) pb people "$@" ;;
+  admin) pb superuser upsert "$@" ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+dist-server
+pb_data
+test
+docs
+test-results
+failed-*.png

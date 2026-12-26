@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- The banner and the social preview, made into pictures by `npm run pictures`. The layout is for a width of 732px: there the words are as large as they get. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quill</title>
+<style>
+body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.bn { position: relative; overflow: hidden; box-sizing: border-box; height: 100vh; display: flex; align-items: center; gap: 4%; padding: 0 7%; border-radius: 12px; background: #f3f4f5; color: #1f2328; }
+.social { border-radius: 0; }
+img { width: 17%; aspect-ratio: 1; border-radius: 22%; flex: none; }
+b { display: block; font-weight: 600; font-size: 60px; line-height: 1.05; }
+span { display: block; font-size: 19px; line-height: 1.4; margin-top: 8px; color: #5a626b; }
+.bn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3.5%; background: #5b7083; }
+</style>
+</head>
+<body>
+<div class="bn"><img src="../../public/icon.svg" alt=""><div><b>Quill</b><span>Markdown notes that stay the same on every device as you type, even offline.</span></div></div>
+<script>if (location.hash === '#social') document.querySelector('.bn').classList.add('social');</script>
+</body>
+</html>
