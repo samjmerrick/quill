@@ -379,8 +379,6 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
 .narrow .btn { height: 38px; }
 .narrow .field, .narrow .search-field input { font-size: 16px; }
 .narrow .modal-layer { padding-top: 8vh; }
-.narrow .menu-it { min-height: 42px; font-size: 15px; }
-.narrow .move-it { min-height: 44px; font-size: 15px; }
 .narrow .crumbs { font-size: 13px; }
 .narrow .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 .drawer-layer { position: fixed; inset: 0; z-index: 30; background: var(--scrim); }
@@ -564,7 +562,9 @@ tr.grp th { text-align: left; font-weight: 600; padding: 10px 6px 4px; border-bo
 .pop-body { display: flex; flex-direction: column; overflow: auto; width: 232px; max-width: calc(100vw - 24px); }
 .pop-body.mid { width: 252px; } .pop-body.ask { width: 272px; } .pop-body.wide { width: 332px; } .pop-body.widest { width: 452px; }
 .pop .move-list { margin: 0; min-height: 0; flex: none; }
-.pop .move-it, .field-pick, .pop-addbtn { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 30px; padding: 0 8px; border-radius: 5px; }
+.pop .move-it, .field-pick, .pop-addbtn { display: flex; align-items: center; gap: 9px; width: 100%; padding: 0 8px; border-radius: 5px; }
+@media (min-width: 800px) { .pop .move-it { min-height: 30px; } }
+.field-pick, .pop-addbtn { min-height: 30px; }
 .pop .move-it.cur { color: var(--fg); }
 .pop .menu-empty { padding: 4px 8px 8px; }
 .pop .field { height: 30px; padding: 0 8px; border-color: var(--line); border-radius: 5px; }
@@ -1181,10 +1181,10 @@ button.wb-sw.on { box-shadow: 0 0 0 2px var(--pop), 0 0 0 3.5px var(--acc); }
 .narrow .wb-zoom { bottom: calc(76px + env(safe-area-inset-bottom)); right: 8px; }
 .narrow .wb-pal { bottom: calc(128px + env(safe-area-inset-bottom)); }
 
-/* ---------- panels on a phone ---------- */
+/* ---------- menus and panels on a phone ---------- */
 /* By the window's width: they're drawn outside .narrow. Fields have 16px text, so an iPhone doesn't zoom in on them. */
 @media (max-width: 799px) {
-  .pop .move-it, .pop .field-pick, .pop .pop-addbtn, .pop .type-it { min-height: 36px; font-size: 15px; }
+  .menu-it, .move-it, .pop .field-pick, .pop .pop-addbtn, .pop .type-it { min-height: 36px; font-size: 15px; }
   .pop .field, .pop .opt-add .btn, .pop .pop-form .btn { height: 36px; }
   .pop .field, .pop .fx-hl, .pop .fx-in { font-size: 16px; }
   .pop .field.inline { height: 34px; }
