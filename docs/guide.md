@@ -152,6 +152,9 @@ change what's shown:
   groups of conditions (**Add a group**) that each match all or any of their own.
 - **Sort** orders by one or more columns, ascending or descending, with empty values last.
 - **Group** splits a table, gallery or list by a field.
+- **Hide** a board's columns or a gallery's groups with the ⋯ on their heading, or with the eyes in *Board columns* or
+  *Group*, which also bring them back. Their cards are kept. *Hide empty columns* leaves out a board's columns with no
+  cards. Drag the options of a choice column there to change their order.
 - **Layout** (the last button of the bar) shows it as one of these. *Card fields* picks the columns that cards show.
   - A **table**.
   - A **board:** a column for each option of a choice column (chosen with *Board columns*), plus one for rows with no

@@ -11,7 +11,7 @@ import {
 import { appendLink, children, copyText, CONTENT, createNote, notesOf, noteText, purgeNote, readTree, search, setNote, TREE } from '../src/lib/notes';
 import { backlinks, refsOf } from '../src/lib/backlinks';
 import { addFavourite, duplicate, favourites, moveFavourite, removeFavourite, setIcon } from '../src/lib/pages';
-import { addView, calendarColumn, lanes, moveCard, moveToDay, NAME, placeByDay, saveView, viewIn, viewsOf } from '../src/lib/views';
+import { addView, calendarColumn, hideGroups, lanes, moveCard, moveToDay, NAME, placeByDay, saveView, viewIn, viewsOf } from '../src/lib/views';
 import { openStore } from '../src/lib/store';
 import { Files, openFileStore, usedBy, usedFiles, usedInText } from '../src/lib/files';
 import { FORMAT, Sync, type SyncOptions } from '../src/lib/sync';
@@ -305,6 +305,7 @@ describe('sync', () => {
     // A board view made offline, and a card dragged there; meanwhile another card is dragged on a.
     const viewId = addView(tree(off), db, 'Board');
     saveView(tree(off), db, { ...viewIn(viewsOf(tree(off), db), viewId), kind: 'board', by: status, fields: [status] });
+    hideGroups(tree(off), db, viewIn(viewsOf(tree(off), db), viewId), status, [''], true); // and No value hidden in it
     moveCard(tree(off), one, ocol, doing);
     await off.sync.saveNow();
     moveCard(tree(a), two, col(), done);
@@ -320,7 +321,7 @@ describe('sync', () => {
         const l = lanes(rowsOf(readTree(t), t, db, [c]), c, viewIn(viewsOf(t, db), viewId), [c]);
         return l.find((x) => x.key === doing)?.rows.length === 1 && l.find((x) => x.key === done)?.rows.length === 1;
       }, 5000);
-      expect(viewIn(viewsOf(t, db), viewId)).toMatchObject({ kind: 'board', by: status, fields: [status] });
+      expect(viewIn(viewsOf(t, db), viewId)).toMatchObject({ kind: 'board', by: status, fields: [status], off: { [status]: [''] } });
       const c = columnsOf(t, db)[0];
       expect(lanes(rowsOf(readTree(t), t, db, [c]), c, viewIn(viewsOf(t, db), viewId), [c]).map((l) => [l.label, l.rows.map((r) => r.note.title)]))
         .toEqual([['To do', []], ['Doing', ['One']], ['Done', ['Two']], ['No value', []]]);

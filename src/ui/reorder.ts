@@ -27,7 +27,7 @@ export function useReorder(drop: (id: string, target: string, after: boolean) =>
   const live = useRef<(() => void) | null>(null);
   useEffect(() => () => live.current?.(), []);
   const grab = (e: PointerEvent, id: string, item: HTMLElement, scroller: HTMLElement | null) => {
-    if (e.button !== 0 || (e.target as Element).closest('.resizer, .col-more, .lane-new')) return;
+    if (e.button !== 0 || (e.target as Element).closest('.resizer, .col-more, .lane-more, .lane-new')) return;
     live.current?.();
     const touch = e.pointerType !== 'mouse';
     // A database in a note's text is inside the editor, which would start dragging the whole database on a mouse
