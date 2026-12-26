@@ -41,6 +41,8 @@ notes inside it; a note's text links to pages and databases by id (`src/lib/bloc
 
 - **Columns, options and values** are flat keys in the notes' Y.Maps (`src/lib/databases.ts`), so two devices changing
   different cells, columns or options never overwrite each other. Changing the same cell on both keeps the later change.
+- **A row's page** lists the columns in an order of its own (`pn:<column>`, a number) with some hidden (`ph:<column>`),
+  each a key of its own on the database. Whether the hidden ones are being shown is remembered on each device.
 - **A relation** is stored once. The column made first holds the links as `r:<column>:<row>` keys on its own rows, and
   the matching column in the other database reads its values from those keys, so the two sides can't disagree whatever
   devices do at once or offline. Linking from either side writes the same key.
@@ -50,7 +52,7 @@ notes inside it; a note's text links to pages and databases by id (`src/lib/bloc
 - **An entry template** is a row marked `template: true`, and the database's `tpl` names the default one. A row made
   from it gets copies of its value keys and of its text's blocks, so the two are edited apart.
 - **Saved views** are flat keys too (`w:<view>`, in `src/lib/views.ts`), which also hold a view's layout, board column,
-  calendar date column and card fields. Its any/all choice and filter groups are keys of their own, written only when
+  calendar date column, card fields, and a table's hidden columns and column order. Its any/all choice and filter groups are keys of their own, written only when
   used, so views saved before those existed read the same. The board and gallery are `src/ui/board.tsx`. Which view is
   open is remembered on each device.
 

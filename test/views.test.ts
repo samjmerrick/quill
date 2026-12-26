@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { addColumn, addOption, columnsOf, rowsOf, setValue, toggleOption } from '../src/lib/databases';
+import { addColumn, addOption, columnsOf, duplicateColumn, propertiesOf, rowsOf, setValue, toggleOption } from '../src/lib/databases';
 import { createNote, readTree } from '../src/lib/notes';
 import {
-  addDays, addMonths, DEFAULT_VIEW, hideColumn, tableColumns, addView, arrange, boardColumn, calendarColumn, cardFields, dayOf, inMonth, isDateColumn, lanes, monthGrid, moveCard, moveToDay, NAME, placeByDay, removeView, saveView, today, viewIn, viewsOf, weekOf, type View,
+  addDays, addMonths, DEFAULT_VIEW, hideColumn, moveInView, tableColumns, addView, arrange, boardColumn, calendarColumn, cardFields, dayOf, inMonth, isDateColumn, lanes, monthGrid, moveCard, moveToDay, NAME, placeByDay, removeView, saveView, today, viewIn, viewsOf, weekOf, type View,
 } from '../src/lib/views';
 
 const plain: View = { id: 'x', name: 'V', filters: [], any: false, groups: [], sorts: [], group: '', kind: 'table', by: '', fields: null };
@@ -367,5 +367,29 @@ describe('hidden columns', () => {
     expect(tableColumns(cols, viewIn(viewsOf(tree, db), other)).map((c) => c.id)).toEqual([a, b]);
     hideColumn(tree, db, viewIn(viewsOf(tree, db), DEFAULT_VIEW), b, false);
     expect(tableColumns(cols, viewIn(viewsOf(tree, db), DEFAULT_VIEW)).map((c) => c.id)).toEqual([a, b]);
+  });
+});
+
+describe('the order of a table view\'s columns', () => {
+  it('is its own: other views and the rows\' pages keep theirs', () => {
+    const tree = new Y.Doc();
+    const db = createNote(tree, '', 'Books', 'database');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => addColumn(tree, db, 'text', n));
+    const view = (id: string) => viewIn(viewsOf(tree, db), id);
+    hideColumn(tree, db, view(DEFAULT_VIEW), b, true);
+    const other = addView(tree, db, 'Other');
+    const ids = (id: string) => tableColumns(columnsOf(tree, db), view(id)).map((x) => x.id);
+    moveInView(tree, db, view(DEFAULT_VIEW), columnsOf(tree, db), c, a, false);
+    expect(ids(DEFAULT_VIEW)).toEqual([c, a]);
+    expect(ids(other)).toEqual([a, b, c]);
+    expect(propertiesOf(tree, db).shown.map((x) => x.id)).toEqual([a, b, c]);
+    hideColumn(tree, db, view(DEFAULT_VIEW), b, false); // keeps the order, and the place it had in it
+    expect(ids(DEFAULT_VIEW)).toEqual([c, a, b]);
+    const copy = addView(tree, db, 'Copy', view(DEFAULT_VIEW));
+    expect(ids(copy)).toEqual([c, a, b]);
+    const d = addColumn(tree, db, 'text', 'D'); // a new one comes last, a duplicate beside what it copies
+    const c2 = duplicateColumn(tree, db, c);
+    expect(ids(DEFAULT_VIEW)).toEqual([c, c2, a, b, d]);
+    expect(ids(other)).toEqual([a, b, c, c2, d]);
   });
 });

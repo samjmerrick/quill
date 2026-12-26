@@ -5,7 +5,7 @@ import type * as preact from 'preact';
 import { useSession, type Session } from '../lib/session';
 import { addTemplate, columnsOf, defaultTemplate, rowsOf, setDefaultTemplate, templatesOf, TYPE_LABEL, type Column } from '../lib/databases';
 import {
-  addView, boardColumn, calendarColumn, filterCount, hideColumn, isDateColumn, isPlain, kindOf, LAYOUT_LABEL, LAYOUTS, NAME, needsValue, OP_LABEL, opsFor, removeView, saveView, viewIn, viewsOf,
+  addView, boardColumn, calendarColumn, filterCount, hideColumn, isDateColumn, isPlain, kindOf, LAYOUT_LABEL, LAYOUTS, NAME, needsValue, OP_LABEL, opsFor, removeView, saveView, viewColumns, viewIn, viewsOf,
   type Filter, type FilterGroup, type Layout, type View,
 } from '../lib/views';
 import { useRef } from 'preact/hooks';
@@ -159,14 +159,14 @@ function ViewSettings({ db, viewId, kind, close }: { db: string; viewId: string;
         <PickList label="Layout" now={view.kind} pick={(l) => pick({ kind: l as Layout })} items={LAYOUTS.map((l) => ({ id: l, name: LAYOUT_LABEL[l], icon: LAYOUT_ICON[l]() }))} />
       )}
       {kind === 'fields' && view.kind === 'table' && <>
-        {cols.map((c) => (
+        {viewColumns(cols, view).map((c) => (
           <label class="field-pick" key={c.id}>
             <input type="checkbox" checked={!view.hidden?.includes(c.id)} onChange={(e) => hideColumn(s.treeDoc, db, view, c.id, !e.currentTarget.checked)} /><span class="ell">{colName(c)}</span>
           </label>
         ))}
         {!cols.length && <p class="menu-empty">No columns yet.</p>}
         {!!view.hidden?.length && <div class="pop-add"><button type="button" class="pop-addbtn" onClick={() => save({ hidden: [] })}>Show all</button></div>}
-        <p class="muted view-note">Hidden columns still show on each row's page.</p>
+        <p class="muted view-note">This is for this view only. Rows' pages have their own hidden properties.</p>
       </>}
       {kind === 'fields' && view.kind !== 'table' && <>
         {cols.map((c) => {

@@ -6,7 +6,7 @@ import PocketBase from 'pocketbase';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
-  addColumn, addOption, addRelation, addTemplate, changeType, columnsOf, defaultTemplate, moveColumn, newEntry, placeRow, rowsOf, setDefaultTemplate, setOption, setValue, show, templatesOf, toggleLink, toggleOption,
+  addColumn, addOption, addRelation, addTemplate, changeType, columnsOf, defaultTemplate, hideProperty, moveColumn, moveProperty, newEntry, propertiesOf, placeRow, rowsOf, setDefaultTemplate, setOption, setValue, show, templatesOf, toggleLink, toggleOption,
 } from '../src/lib/databases';
 import { appendLink, children, copyText, CONTENT, createNote, notesOf, noteText, purgeNote, readTree, search, setNote, TREE } from '../src/lib/notes';
 import { backlinks, refsOf } from '../src/lib/backlinks';
@@ -440,9 +440,11 @@ describe('sync', () => {
     setValue(tree(off), rows[0], col(off, pages), 412);
     placeRow(tree(off), db, rows[2], rows[0], false); // Ulysses first
     setIcon(tree(off), rows[0], 'i:book:violet');
+    moveProperty(tree(off), db, genre, status, false); // on the rows' pages: Genre first
     await off.sync.saveNow();
     setOption(tree(a), db, status, done, { c: 'green', name: 'Finished' });
     moveColumn(tree(a), db, pages, status); // Pages first
+    hideProperty(tree(a), db, pages, true);
     setValue(tree(a), rows[0], col(a, genre), 'Sci-fi');
     changeType(tree(a), db, genre, 'choice');
     await until('a sent', () => !a.sync.unsent);
@@ -459,6 +461,7 @@ describe('sync', () => {
         const opt = cols.find((c) => c.id === status)?.options[0];
         return opt?.name === 'Finished' && opt.colour === 'green'
           && cols.map((c) => c.id).join() === [pages, status, genre].join()
+          && propertiesOf(tree(d), db).shown.map((c) => c.id).join() === [genre, status].join() && propertiesOf(tree(d), db).hidden[0]?.id === pages
           && rs.map((r) => r.note.title).join() === 'Ulysses,Dune,Emma'
           && g?.type === 'choice' && show(g, rs.find((r) => r.note.id === rows[0])?.values.get(genre)) === 'Sci-fi'
           // Typed offline into what was still text: kept, though it isn't an option until the column is changed again.

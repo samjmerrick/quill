@@ -1,12 +1,13 @@
 // Views of a database: saved filters, sorting and grouping. A view is one flat key on the database's Y.Map,
-//   w:<view> = JSON { name, n, f: [{ c, op, v }], fa, fg: [{ a, f: [{ c, op, v }] }], s: [{ c, d }], g, k, b, p, d, x }
+//   w:<view> = JSON { name, n, f: [{ c, op, v }], fa, fg: [{ a, f: [{ c, op, v }] }], s: [{ c, d }], g, k, b, p, d, x, o }
 // so two devices adding or changing different views never overwrite each other (the same view changed on both keeps the
 // later change, as for a column). `c` is a column id, or NAME for the row's title; `fa` is true when rows need to match
 // any of the filters rather than all (a view saved before there was a choice has none, so it's still all), and `fg` are
 // groups of filters, each matching all or (`a`) any of its own; `d` is true for descending; `g` is
 // the column rows are grouped by. `k` is how the view is laid out (a table, a board or a gallery), `b` the choice column a
 // board has its columns from, `p` the columns shown on a board's, gallery's or list's cards, and `d` the date column a
-// calendar places entries by, and `x` the columns a table hides. A view only changes what's
+// calendar places entries by, `x` the columns a table hides, and `o` the order it
+// has its columns in, once they're dragged. A view only changes what's
 // shown (and, dragging a card to another board column or a calendar entry to another day, the one value of that card):
 // rows are never added or removed.
 import type * as Y from 'yjs';
@@ -62,8 +63,9 @@ export const LAYOUT_LABEL: Record<Layout, string> = { table: 'Table', board: 'Bo
 /** `by`: the board's column ('' for the first choice column); `fields`: the columns shown on cards (null for the first few);
  *  `date`: the calendar's date column ('' or missing for the first one). */
 /** `any`: rows match any of the filters and groups rather than all. */
-/** `hidden`: the columns a table leaves out (a row's page still lists them). */
-export interface View { id: string; name: string; filters: Filter[]; any: boolean; groups: FilterGroup[]; sorts: Sort[]; group: string; kind: Layout; by: string; fields: string[] | null; date?: string; hidden?: string[] }
+/** `hidden`: the columns a table leaves out (a row's page has its own); `order`: the ids of all its columns in its own
+ *  order (empty or missing until they're dragged: the database's; a column added since comes last). */
+export interface View { id: string; name: string; filters: Filter[]; any: boolean; groups: FilterGroup[]; sorts: Sort[]; group: string; kind: Layout; by: string; fields: string[] | null; date?: string; hidden?: string[]; order?: string[] }
 export interface Group { key: string; label: string; rows: Row[] }
 
 const parse = (v: unknown): Record<string, unknown> | null => {
@@ -89,6 +91,7 @@ function toView(id: string, o: Record<string, unknown>): View {
     fields: Array.isArray(o.p) ? o.p.filter((x): x is string => typeof x === 'string') : null,
     date: typeof o.d === 'string' ? o.d : '',
     hidden: Array.isArray(o.x) ? o.x.filter((x): x is string => typeof x === 'string') : [],
+    order: Array.isArray(o.o) ? o.o.filter((x): x is string => typeof x === 'string') : [],
   };
 }
 
@@ -120,12 +123,12 @@ export function saveView(tree: Y.Doc, db: string, v: View) {
   const m = entry(tree, db);
   if (!m) return;
   const cur = parse(m.get(`w:${v.id}`));
-  m.set(`w:${v.id}`, JSON.stringify({ n: cur ? cur.n : v.id === DEFAULT_VIEW ? 0 : orderOf(m), name: v.name, f: v.filters, ...filterKeys(v), s: v.sorts, g: v.group, k: v.kind, b: v.by, p: v.fields ?? undefined, d: v.date || undefined, x: v.hidden?.length ? v.hidden : undefined }));
+  m.set(`w:${v.id}`, JSON.stringify({ n: cur ? cur.n : v.id === DEFAULT_VIEW ? 0 : orderOf(m), name: v.name, f: v.filters, ...filterKeys(v), s: v.sorts, g: v.group, k: v.kind, b: v.by, p: v.fields ?? undefined, d: v.date || undefined, x: v.hidden?.length ? v.hidden : undefined, o: v.order?.length ? v.order : undefined }));
 }
 
 export function addView(tree: Y.Doc, db: string, name: string, from?: View): string {
   const id = newId().slice(0, 8);
-  saveView(tree, db, { id, name, filters: from?.filters ?? [], any: from?.any ?? false, groups: from?.groups ?? [], sorts: from?.sorts ?? [], group: from?.group ?? '', kind: from?.kind ?? 'table', by: from?.by ?? '', fields: from?.fields ?? null, date: from?.date ?? '', hidden: from?.hidden ?? [] });
+  saveView(tree, db, { id, name, filters: from?.filters ?? [], any: from?.any ?? false, groups: from?.groups ?? [], sorts: from?.sorts ?? [], group: from?.group ?? '', kind: from?.kind ?? 'table', by: from?.by ?? '', fields: from?.fields ?? null, date: from?.date ?? '', hidden: from?.hidden ?? [], order: from?.order ?? [] });
   return id;
 }
 
@@ -263,8 +266,24 @@ export function arrange(rows: Row[], cols: Column[], view: View, keep = ''): Gro
   return keys.map((k) => ({ key: k, label: label(k), rows: buckets.get(k)! }));
 }
 
-/** The columns a table view shows, in order: all but those it hides. */
-export const tableColumns = (cols: Column[], view: View) => cols.filter((c) => !view.hidden?.includes(c.id));
+/** Every column in a table view's own order, those it hides too. */
+export function viewColumns(cols: Column[], view: View): Column[] {
+  if (!view.order?.length) return cols;
+  const at = new Map(view.order.map((id, i) => [id, i]));
+  return cols.map((c, i) => ({ c, n: at.get(c.id) ?? at.size + i })).sort((a, b) => a.n - b.n).map((x) => x.c);
+}
+
+/** The columns a table view shows, in its order: all but those it hides. */
+export const tableColumns = (cols: Column[], view: View) => viewColumns(cols, view).filter((c) => !view.hidden?.includes(c.id));
+
+/** Puts a column just before or after another in one table view; other views and rows' pages keep their order. */
+export function moveInView(tree: Y.Doc, db: string, view: View, cols: Column[], id: string, target: string, after: boolean) {
+  const all = viewColumns(cols, view).map((c) => c.id);
+  if (id === target || !all.includes(id) || !all.includes(target)) return;
+  const order = all.filter((x) => x !== id);
+  order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id);
+  saveView(tree, db, { ...view, order });
+}
 
 /** Hides a column in a view, or shows it again. */
 export function hideColumn(tree: Y.Doc, db: string, view: View, col: string, hide: boolean) {

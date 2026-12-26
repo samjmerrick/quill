@@ -1,14 +1,15 @@
-// Dragging things in a row into another order: a table's columns, a board's columns. Pointer events rather than the
+// Dragging things in a row, or a column, into another order: a table's columns, a board's columns, a page's properties. Pointer events rather than the
 // browser's drag and drop, so it works the same with a mouse, a pen or a finger (Safari on a phone has no drag and drop
 // for these). A mouse starts after a few pixels, so a click still clicks and a click in a name still edits it; a finger
-// after resting a moment (moving first is scrolling). Items are marked `data-slot="<id>"` inside `scroller`, which
-// scrolls sideways near its edges while dragging. Only how far across the pointer is decides where one lands, so letting go
-// below or above the row, or past its ends, still drops it at the nearest place; Escape leaves the order as it was.
+// after resting a moment (moving first is scrolling). Items are marked `data-slot="<id>"` side by side in one
+// element (or anywhere in one marked `data-slots`), and named by `data-name` if not by their text. `scroller` scrolls near
+// its edges while dragging. Only how far along the pointer is decides where one lands, so letting go beside the row, or
+// past its ends, still drops it at the nearest place; Escape leaves the order as it was.
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 export interface Over { id: string; after: boolean }
 
-/** Where a pointer at `x` would put something among `slots` (in their order across): beside the one it's over, else the
+/** Where a pointer at `x` would put something among `slots` (in their order across, or down with their tops as `left`): beside the one it's over, else the
  *  nearest. */
 export function slotAt(slots: Array<{ id: string; left: number; right: number }>, x: number): Over | null {
   let best: Over | null = null;
@@ -20,7 +21,7 @@ export function slotAt(slots: Array<{ id: string; left: number; right: number }>
   return best;
 }
 
-export function useReorder(drop: (id: string, target: string, after: boolean) => void) {
+export function useReorder(drop: (id: string, target: string, after: boolean) => void, down = false) {
   const [over, setOver] = useState<Over | null>(null);
   const [moving, setMoving] = useState('');
   const live = useRef<(() => void) | null>(null);
@@ -35,12 +36,12 @@ export function useReorder(drop: (id: string, target: string, after: boolean) =>
     if (!touch) e.preventDefault();
     const x0 = e.clientX, y0 = e.clientY;
     let x = x0, y = y0, started = false, cur: Over | null = null, ghost: HTMLElement | null = null, timer = 0, scroll = 0;
-    const box = item.parentElement;
-    const at = () => slotAt([...(box?.children ?? [])].flatMap((el) => {
+    const box = item.closest('[data-slots]');
+    const at = () => slotAt([...(box ? box.querySelectorAll('[data-slot]') : item.parentElement?.children ?? [])].flatMap((el) => {
       const slot = (el as HTMLElement).dataset.slot;
       const r = el.getBoundingClientRect();
-      return slot ? [{ id: slot, left: r.left, right: r.right }] : [];
-    }), x);
+      return slot ? [{ id: slot, left: down ? r.top : r.left, right: down ? r.bottom : r.right }] : [];
+    }), down ? y : x);
     const place = () => { if (ghost) ghost.style.transform = `translate(${x - ghost.offsetWidth / 2}px, ${y - 14}px)`; };
     const begin = () => {
       started = true;
@@ -49,8 +50,8 @@ export function useReorder(drop: (id: string, target: string, after: boolean) =>
       const r = item.getBoundingClientRect();
       ghost = document.createElement('div');
       ghost.className = 'ghost reorder-ghost';
-      ghost.style.width = `${Math.min(r.width, 260)}px`;
-      ghost.textContent = (item.querySelector('input') as HTMLInputElement | null)?.value || item.innerText.split('\n')[0] || '';
+      if (!down) ghost.style.width = `${Math.min(r.width, 260)}px`;
+      ghost.textContent = item.dataset.name || (item.querySelector('input') as HTMLInputElement | null)?.value || item.innerText.split('\n')[0] || '';
       document.body.appendChild(ghost);
       document.body.classList.add('reordering');
       place();
@@ -59,6 +60,11 @@ export function useReorder(drop: (id: string, target: string, after: boolean) =>
       scroll = window.setInterval(() => {
         if (!scroller) return;
         const b = scroller.getBoundingClientRect();
+        if (down) {
+          const edge = Math.min(60, b.height / 5);
+          scroller.scrollTop += y < b.top + edge ? -12 : y > b.bottom - edge ? 12 : 0;
+          return;
+        }
         const edge = Math.min(60, b.width / 5);
         scroller.scrollLeft += x < b.left + edge ? -12 : x > b.right - edge ? 12 : 0;
       }, 16);
