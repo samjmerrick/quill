@@ -208,7 +208,7 @@ export function SearchView({ wide, query, setQuery }: { wide: boolean; query: st
           {hits.map((h) => {
             const above = ancestors(t, h.note.id);
             return (
-              <div class="row" role="listitem" key={h.note.id}>
+              <div class="row hit" role="listitem" key={h.note.id}>
                 <a href={notePath(h.note.id)} class="row-main" onClick={(e) => { e.preventDefault(); navigate(notePath(h.note.id)); }}>
                   <span class="row-title ell"><PageIcon n={h.note} size={13} /> {title(h.note)}{above.length > 0 && <span class="row-in"> · {above.map(title).join(' / ')}</span>}</span>
                   <span class="row-sub">

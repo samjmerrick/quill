@@ -19,7 +19,7 @@ import { createNote, inTrash, setNote, title, type Note } from '../lib/notes';
 import { navigate, notePath } from '../lib/router';
 import type { Session } from '../lib/session';
 import { DRAG, dragProps, moveDialog, newRow, trashNote } from './actions';
-import { Aa, Calendar, CheckBox, Choice, Clock, Dots, Edit, External, Fx, Grip, Hash, Lines, Mail, Move, Phone, Plus, Relation, Sigma, Tags, Trash, Turn } from './icons';
+import { Aa, Calendar, CheckBox, Chev, Choice, Clock, Dots, Edit, External, Fx, Grip, Hash, Lines, Mail, Move, Phone, Plus, Relation, Sigma, Tags, Trash, Turn } from './icons';
 import { Copy, EyeOff } from './page-glyphs';
 import { openMenu, openPopover, openSubmenu, toast } from './overlay';
 import { Clip } from './icons';
@@ -467,9 +467,9 @@ export function DatabaseTable({ s, db, bare, host }: { s: Session; db: Note; bar
   const [drag, setDrag] = useState<{ col: string; w: number } | null>(null); // a column being resized: its width so far
   // Narrower to begin with on a phone, so a new column is on the screen.
   const small = !matchMedia('(min-width: 800px)').matches;
-  const wName = drag?.col === '' ? drag.w : nameWidth(s.treeDoc, db.id) || (small ? 140 : 240);
+  const wName = drag?.col === '' ? drag.w : nameWidth(s.treeDoc, db.id) || (small ? 180 : 240);
   const wOf = (c: Column) => (drag?.col === c.id ? drag.w : c.width || (small ? 130 : 160));
-  const resetName = () => setNameWidth(s.treeDoc, db.id, small ? 140 : 240);
+  const resetName = () => setNameWidth(s.treeDoc, db.id, small ? 180 : 240);
   const visible = tableColumns(cols, view);
   const total = wName + visible.reduce((n, c) => n + wOf(c), 0) + 34;
   // A column or row being dragged over: where it would go.
@@ -552,7 +552,7 @@ export function DatabaseTable({ s, db, bare, host }: { s: Session; db: Note; bar
                     {r.note.icon && <span class="db-ic"><PageIcon n={r.note} size={14} /></span>}
                     <input class="cell-in" value={r.note.title} placeholder="Untitled" aria-label="Row name" autoFocus={focus === r.note.id}
                       onInput={(e) => setNote(s.treeDoc, r.note.id, { title: e.currentTarget.value.replace(/\n/g, ' '), updated: Date.now() })} />
-                    <a class="row-open" href={notePath(r.note.id)} draggable={false} onClick={(e) => { e.preventDefault(); navigate(notePath(r.note.id)); }}>Open</a>
+                    <a class="row-open" aria-label={`Open ${title(r.note)}`} href={notePath(r.note.id)} draggable={false} onClick={(e) => { e.preventDefault(); navigate(notePath(r.note.id)); }}><span>Open</span><Chev size={14} /></a>
                   </div>
                 </td>
                 {visible.map((c) => <td key={c.id}><Cell s={s} db={db.id} col={c} row={r} /></td>)}

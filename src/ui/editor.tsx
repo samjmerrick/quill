@@ -23,7 +23,7 @@ import { Embed, PageChip } from './database';
 import { Close, Grip, Link } from './icons';
 import { FileDrop } from '../lib/media';
 import { keepFile, mountMedia } from './media';
-import { type Item, openMenu, openPopover } from './overlay';
+import { type Beside, besideLine, besideStyle, type Item, openMenu, openPopover } from './overlay';
 import { MentionMenu, mountMention } from './mention';
 import { convertItems } from './convert';
 import { jsonToMarkdown } from '../lib/readable';
@@ -42,7 +42,6 @@ function slashAt(editor: Editor): { query: string; from: number; to: number } | 
 
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const fine = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
-const viewHeight = () => visualViewport?.height ?? innerHeight;
 const withScheme = (href: string) => (/^[a-z][\w+.-]*:/i.test(href) ? href : href.includes('@') && !href.includes('/') ? `mailto:${href}` : `https://${href}`);
 const keep = (e: MouseEvent) => e.preventDefault(); // a click on the toolbar or menu leaves the text focused
 
@@ -50,7 +49,7 @@ interface Bar { x: number; y: number; below: boolean }
 /** The handle beside the block under the pointer, where it's drawn (relative to the editor). */
 interface Handle { at: At; x: number; y: number }
 interface Find { query: string; tick: number }
-interface Slash { query: string; from: number; to: number; x: number; y: number; above: boolean }
+interface Slash extends Beside { query: string; from: number; to: number }
 
 /** Only these open from a description; anything else an agent linked (a file on its own machine) stays text. */
 const openable = (href: string | null) => !!href && /^(https?:|mailto:)/i.test(href);
@@ -146,10 +145,8 @@ export function NoteEditor({ doc, note, host: hostNote = note, placeholder, focu
     } else { setBar(null); setLinking(null); setColouring(false); }
     const s = small ? null : slashAt(editor);
     if (s && s.from !== dismissed.current && matching(s.query).length) {
-      const c = editor.view.coordsAtPos(s.from);
-      const above = c.bottom + 320 > viewHeight() && c.top > 320;
       if (slashRef.current?.query !== s.query) { setHi(0); hiRef.current = 0; }
-      setSlash(slashRef.current = { ...s, x: c.left, y: above ? c.top - 6 : c.bottom + 6, above }); // the next key may come before a redraw
+      setSlash(slashRef.current = { ...s, ...besideLine(editor.view.coordsAtPos(s.from)) }); // the next key may come before a redraw
     } else {
       if (!s) dismissed.current = -1;
       setSlash(slashRef.current = null);
@@ -390,7 +387,7 @@ export function NoteEditor({ doc, note, host: hostNote = note, placeholder, focu
       </Float>}
       {slash && items.length > 0 && <Float>
         <div class={`menu rt-slash${slash.above ? ' above' : ''}`} role="listbox" aria-label="Blocks"
-          style={{ left: `${Math.max(8, Math.min(slash.x, innerWidth - 248))}px`, ...(slash.above ? { bottom: `${innerHeight - slash.y}px` } : { top: `${slash.y}px` }) }}>
+          style={besideStyle(slash, 240)}>
           <div class="menu-items">
             {items.map((b, n) => (
               <button type="button" role="option" aria-selected={n === hi} class={`menu-it${n === hi ? ' hi' : ''}`}

@@ -263,6 +263,7 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
 .row-sub mark { background: color-mix(in srgb, var(--yellow) 30%, transparent); color: var(--fg); border-radius: 2px; }
 .row-when, .row-count { color: var(--fg-3); font-size: 12px; white-space: nowrap; flex: none; }
 .row-count { margin-left: auto; }
+.row.hit, .narrow .row.hit { padding-right: 10px; } /* its time ends where the search box does */
 
 /* crumbs */
 .crumbs { display: flex; align-items: center; gap: 4px; color: var(--fg-3); font-size: 12.5px; min-width: 0; flex-wrap: wrap; }
@@ -385,7 +386,7 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
 .col-ic { display: grid; place-items: center; width: 16px; margin-left: 2px; color: var(--fg-3); flex: none; }
 .col-lbl { padding: 0 6px; height: 30px; line-height: 30px; }
 .col-in, .cell-in { flex: 1; min-width: 0; width: 100%; height: 30px; border: 0; background: none; outline: none; padding: 0 6px 0 2px; color: var(--fg); font-size: 13.5px; border-radius: 4px; }
-.cell-in { padding: 0 6px; }
+.cell-in { padding: 0 6px; text-overflow: ellipsis; }
 .col-in { color: var(--fg-3); font-size: 12px; }
 .cell-in:focus, .col-in:focus { background: var(--acc-soft); }
 .cell-in.num { text-align: left; }
@@ -393,7 +394,7 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
 @media (hover: hover) { .db-table th:hover .col-more, .db-table tr:hover .row-more, .col-more:focus-visible, .row-more:focus-visible { opacity: 1; } }
 .narrow .col-more, .narrow .row-more { opacity: 1; }
 .db-table td.db-name { position: relative; }
-/* Over the end of the name, only while the row is hovered, so it never takes room from a narrow name. A phone has the row's ⋯ menu instead. */
+/* Over the end of the name, only while the row is hovered, so it never takes room from a narrow name. On a phone it's an arrow after the name. */
 .row-open { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); padding: 0 6px; font-size: 12px; line-height: 20px; color: var(--fg-3); border-radius: 4px; background: var(--panel); box-shadow: -10px 0 8px var(--panel); opacity: 0; pointer-events: none; }
 @media (hover: hover) { .db-table tr:hover .row-open, .row-open:focus-visible { opacity: 1; pointer-events: auto; } .row-open:hover { color: var(--fg); } }
 .row-grip { display: grid; place-items: center; flex: none; width: 14px; height: 22px; margin-left: -4px; color: var(--fg-3); cursor: grab; opacity: 0; border-radius: 3px; }
@@ -472,7 +473,9 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
 .md a.row-open { color: var(--fg-3); text-decoration: none; }
 .md a.db-open { color: var(--fg-3); }
 .md .db-table p { margin: 0; }
-.narrow .row-open { position: static; transform: none; flex: none; opacity: 1; pointer-events: auto; background: none; box-shadow: none; margin-right: 2px; }
+.row-open svg, .narrow .row-open span { display: none; }
+.narrow .row-open { position: static; transform: none; flex: none; display: grid; place-items: center; width: 28px; height: 36px; padding: 0; opacity: 1; pointer-events: auto; background: none; box-shadow: none; }
+.narrow .row-open svg { display: block; }
 
 /* Views of a database */
 .views { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 2px 0 4px; font-size: 13px; }
