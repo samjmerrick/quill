@@ -53,8 +53,8 @@ Open `http://localhost:8000`, enter the code and choose an email address and pas
 
 - **Settings** are environment variables, in a file called `.env` beside `docker-compose.yml`. The one most people need
   is `PUBLIC_URL`, the address you open Quill at. [All of them](docs/hosting.md#settings).
-- **Signing in** is by email address and password. Sign-up is closed: the owner adds people under **Account… › People**
-  and passes on a link. Forgotten your password? The owner makes a new link there, or on the server:
+- **Signing in** is by email address and password. Sign-up is closed: people come in by an invitation to a workspace, with
+  a link you pass on. Forgotten your password? The owner makes a new link in **Settings…**, or on the server:
   `docker compose exec quill quill people link you@example.com`. A sign-in service (OpenID Connect) is optional.
   [People](docs/hosting.md#people).
 - **HTTPS** is needed to use Quill from other devices, install it on a phone and open it offline. Put a reverse proxy in

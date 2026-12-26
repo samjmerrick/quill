@@ -115,6 +115,14 @@ it, so a link to it is no use to anyone else.
 - Someone taken out can't read or send anything from then on. What their device had already kept stays on it, not shown.
 - A workspace's notes don't go when the account of whoever wrote them is deleted.
 
+## Accounts and Settings
+
+The Settings window (`src/ui/settings.tsx`) has the account, its agents and the workspaces in one place. Workspaces are
+records, changed under the collection rules. Accounts aren't: `src/lib/account.ts` asks the sign-in code (`session/`) at
+`/auth/`, which answers with data instead of pages, checks who's asking each time, and refuses if someone else has
+signed in since in another tab. None of it is kept on the device, so it needs a connection. A new password also ends the
+live connection's sign-in, so the app subscribes again after one (`Spaces.signedInAgain`).
+
 ## Icons, favourites, mentions and copies
 
 Page icons and favourites are flat keys on a note's entry in the tree (`icon`, and `fav`, a number the favourites are

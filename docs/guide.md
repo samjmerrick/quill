@@ -208,18 +208,19 @@ as its cards. A page's text is kept and shows again after **Turn into ▸ Page**
 ## Workspaces
 
 The name at the top of the sidebar says whose notes these are: **Private**, only yours, or a workspace's. Click it to
-switch, make a **New workspace…**, or see the **People in** one.
+switch, make a **New workspace…**, see the **People in** one, or open **Settings…**, which has all your workspaces and
+your account.
 
 - Whoever made a workspace invites others by email address. Quill sends no email: the invitation is waiting in the
-  sidebar when they sign in with that address. Someone without an account needs the link beside their name in
-  **People**.
+  sidebar when they sign in with that address. Someone without an account needs the link beside their name
+  there.
 - Everyone in a workspace can see and edit all its notes. Whoever made it can rename it, take people out, and delete it
   with everything in it.
 - **Move into…** also lists the pages of your other workspaces. That's how a private page is shared, with the pages
   inside it and its files. The original goes to the trash where it was.
 
-**Account…** in the same menu is where you change your password, see connected [agents](agents.md) and sign out. The
-owner of the server also adds [people](hosting.md#people) there.
+**Settings…** is also where you change your password, see connected [agents](agents.md) and sign out. The owner of the
+server can click someone in a workspace there to look after [their account](hosting.md#people).
 
 ## Finding, deleting and taking notes out
 

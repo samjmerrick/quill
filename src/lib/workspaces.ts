@@ -21,6 +21,8 @@ export interface Workspace {
   id: string; name: string;
   /** Whose it is: they invite people, rename it and delete it. */
   ownerEmail: string;
+  /** Their id, or '' once their account is gone. Not there in a list kept by an earlier build. */
+  owner?: string;
   mine: boolean;
 }
 /** Someone in a workspace, or invited to it and not yet `joined`. */
@@ -39,7 +41,7 @@ export async function readWorkspaces(pb: PocketBase): Promise<{ joined: Workspac
     workspaces(pb).getFullList(opts),
     people(pb).getFullList({ filter: pb.filter('user = {:id} || user = ""', { id: me(pb).id }), ...opts }),
   ]);
-  const list = all.map((r): Workspace => ({ id: r.id, name: r.name, ownerEmail: r.owner_email, mine: r.owner === me(pb).id }))
+  const list = all.map((r): Workspace => ({ id: r.id, name: r.name, ownerEmail: r.owner_email, owner: r.owner, mine: r.owner === me(pb).id }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) || a.id.localeCompare(b.id));
   const joined = list.filter((w) => w.mine || rows.some((r) => r.workspace === w.id && r.user === me(pb).id));
   const invitations = list.filter((w) => !joined.includes(w)).flatMap((workspace) => {
@@ -51,7 +53,7 @@ export async function readWorkspaces(pb: PocketBase): Promise<{ joined: Workspac
 
 export async function createWorkspace(pb: PocketBase, name: string): Promise<Workspace> {
   const r = await workspaces(pb).create({ name: name.trim(), owner: me(pb).id, owner_email: me(pb).email }, opts);
-  return { id: r.id, name: r.name, ownerEmail: r.owner_email, mine: true };
+  return { id: r.id, name: r.name, ownerEmail: r.owner_email, owner: r.owner, mine: true };
 }
 export const renameWorkspace = async (pb: PocketBase, id: string, name: string) => { await workspaces(pb).update(id, { name: name.trim() }, opts); };
 /** Deletes a workspace, with every note and file in it, for everyone. */
@@ -69,6 +71,11 @@ export const invitationLink = async (pb: PocketBase, invitation: string): Promis
 export const accept = async (pb: PocketBase, invitation: string) => { await people(pb).update(invitation, { user: me(pb).id }, opts); };
 /** Takes someone out of a workspace, takes back an invitation, or (their own) leaves or declines. */
 export const removeMember = async (pb: PocketBase, member: string) => { await people(pb).delete(member, opts); };
+
+/** After a new password, which ends what the live connection may hear: asking for anything more signs it in again. */
+export async function listenAgain(pb: PocketBase) {
+  await (await workspaces(pb).subscribe('*', () => {}, { query: { again: Date.now() } }))();
+}
 
 /** Tells of a change to any workspace, or to who is in it. Returns a function that stops. */
 export async function watchWorkspaces(pb: PocketBase, changed: () => void): Promise<() => void> {

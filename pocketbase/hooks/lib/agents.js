@@ -160,34 +160,23 @@ function act(app, access) {
 
 /** A person's connections that still hold. */
 const connected = (app, user) => app.findRecordsByFilter('quill_agent_grants', 'user = {:u} && until > {:now}', '-made', 0, 0, { u: user.id, now: Date.now() }).filter((g) => owner(app, g));
-const count = (app, user) => connected(app, user).length;
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-/** In UTC: the server doesn't know the person's own time. */
-function lastUsed(at, now) {
-  if (!at) return 'Not used yet';
-  const days = Math.floor(now / DAY) - Math.floor(at / DAY), d = new Date(at);
-  return `Last used ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`}`;
-}
-
-/** The screen that lists them, reached from the account page. */
-const screen = (e) => require('../session/lib/routes.js').accountScreen(e, ({ user, form, ui: { screen, group, row, codeRow } }) => {
-  const { redirect } = require('../session/lib/routes.js');
+/** Them as data, for the Settings window (src/ui/settings.tsx), which posts the `id` of one to disconnect. */
+const screen = (e) => require('../session/lib/routes.js').accountScreen(e, ({ user, form, asData }) => {
+  const { json, redirect } = require('../session/lib/routes.js');
   const { settings } = require('../session/lib/settings.js');
   const app = e.app;
+  if (!asData) return form ? null : redirect('/');
   if (form) {
     const grant = byId(app, 'quill_agent_grants', form('id'));
     if (grant && grant.getString('user') === user.id) app.delete(grant);
-    return redirect('/auth/agents');
   }
-  const rows = connected(app, user).map((g) => {
-    const name = app.findRecordById('quill_agent_clients', g.getString('client')).getString('name'), uri = g.getString('redirect_uri');
-    const where = uri.startsWith('http:') ? 'This device' : uri.split('/')[2];
-    return row({ title: name, strong: true, sub: `${where} · ${lastUsed(g.getInt('used'), Date.now())}`, action: '/auth/agents', fields: { id: g.id }, button: 'Disconnect', label: `Disconnect ${name}`, tone: 'red' });
+  const agents = connected(app, user).map((g) => {
+    const uri = g.getString('redirect_uri');
+    return { id: g.id, name: app.findRecordById('quill_agent_clients', g.getString('client')).getString('name'), where: uri.startsWith('http:') ? 'This device' : uri.split('/')[2], used: g.getInt('used') };
   });
   const { demo, site } = settings();
-  return screen('Connected agents', `${group(rows.length ? rows : [row({ title: 'No agents are connected' })], demo ? { after: 'Agents can’t be connected to the demo.' } : {})}
-${demo ? '' : group([codeRow(`${site.origin}/mcp`)], { caption: rows.length ? 'Connect another' : 'Connect an agent', after: 'Add a connector with this address in Claude, or another app that supports MCP.' })}`, { back: { href: '/auth/account', to: 'Account' } });
+  return json(200, { agents, address: demo ? '' : `${site.origin}/mcp` }); // none can be connected to the demo
 });
 
-module.exports = { register, client, approve, token, act, count, screen };
+module.exports = { register, client, approve, token, act, screen };

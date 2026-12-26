@@ -8,7 +8,7 @@ import { useContext, useEffect, useState } from 'preact/hooks';
 import { TREE } from './notes';
 import { pb } from './pb';
 import { Session } from './session';
-import { readWorkspaces, watchWorkspaces, type Invitation, type Workspace } from './workspaces';
+import { listenAgain, readWorkspaces, watchWorkspaces, type Invitation, type Workspace } from './workspaces';
 
 const PRIVATE = '';
 const read = <T>(key: string, or: T): T => { try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T) ?? or; } catch { return or; } };
@@ -96,6 +96,13 @@ export class Spaces {
     }).catch((e) => { if ((e as { status?: number })?.status !== 0) console.warn('quill workspaces', e); })
       .then(() => { this.asked = true; this.emit(); });
     return this.busy;
+  }
+
+  /** This person has a new password, and with it a new sign-in: listen with that, and catch up on what was missed. */
+  async signedInAgain() {
+    try { await listenAgain(pb); } catch { /* offline: connecting again does the same */ }
+    void this.refresh();
+    for (const s of this.sessions.values()) void s.sync.kick();
   }
 
   async close() {

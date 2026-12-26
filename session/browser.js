@@ -22,6 +22,23 @@ export async function who() {
   return { ...last, offline: true };
 }
 
+/**
+ * The account screens as data, for an app that shows them itself: account('/people'), or with `form` to change something.
+ * `person` is the id of whoever the page is for: with someone else signed in since, the answer is 401.
+ * What goes wrong is thrown: { message, field, status }, with status 0 when the server can't be reached.
+ */
+export async function account(path, { form, person } = {}) {
+  let res;
+  try {
+    res = await fetch(`/auth${path}`, {
+      method: form ? 'POST' : 'GET', cache: 'no-store', headers: { Accept: 'application/json', ...(person ? { 'X-Session-Person': person } : {}) }, ...(form ? { body: new URLSearchParams(form) } : {}),
+    });
+  } catch { throw Object.assign(new Error('The server can’t be reached.'), { status: 0 }); }
+  const answer = await res.json().catch(() => null);
+  if (res.ok && answer) return answer;
+  throw Object.assign(new Error(answer?.message ?? 'That didn’t work.'), { status: res.status, field: answer?.field });
+}
+
 /** Go to the sign-in page, and come back to this one afterwards. */
 export function goToSignIn(next = location.pathname + location.search + location.hash) {
   location.assign(`/auth/sign-in?next=${encodeURIComponent(next)}`);
