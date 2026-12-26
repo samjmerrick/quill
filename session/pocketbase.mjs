@@ -39,8 +39,10 @@ export async function getPocketBase(folder, arch = process.arch === 'x64' ? 'amd
   const sum = createHash('sha256').update(zip).digest('hex');
   if (sum !== SHA256[arch]) throw new Error(`PocketBase ${VERSION} for ${arch} has the wrong checksum: ${sum}`);
   await mkdir(folder, { recursive: true });
-  await writeFile(`${program}.part`, unzip(zip, 'pocketbase'), { mode: 0o755 });
-  await rename(`${program}.part`, program);
+  // Its own name for each process: tests that start together may all download it, and a file being written can't be run.
+  const part = `${program}.${process.pid}.part`;
+  await writeFile(part, unzip(zip, 'pocketbase'), { mode: 0o755 });
+  await rename(part, program);
   return program;
 }
 
