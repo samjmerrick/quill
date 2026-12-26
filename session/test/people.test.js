@@ -231,6 +231,49 @@ test('accountPage: false takes all the account screens away', async (t) => {
   for (const path of ['account', 'account/password', 'people', 'people/add', `people/${id}`, `people/${id}/link`, `people/${id}/remove`]) for (const form of [undefined, {}]) assert.equal((await b.go(`/auth/${path}`, { form })).status, 404, path);
 });
 
+test('an app that shows the account screens itself gets them as data', async (t) => {
+  const s = await server(t, { env: { TEST_ACCOUNT_PAGE: 'app' }, limits: { perAccount: 3 } });
+  const owner = await s.claim();
+  const ask = async (b, path, form, init = {}) => {
+    const res = await b.go(`/auth${path}`, { form, ...init, headers: { accept: 'application/json', ...init.headers } });
+    assert.match(res.headers.get('content-type'), /json/, path);
+    assert.equal(res.headers.get('cache-control'), 'no-store, no-transform', path);
+    return { status: res.status, ...await res.json() };
+  };
+  const added = await ask(owner, '/people/add', { 'person-email': 'member@example.com', role: 'member' });
+  const member = s.browser();
+  await s.useLink(member, s.tokenIn(added.url));
+  const { id } = await member.who(), { id: self } = await owner.who();
+  for (const path of ['account', 'account/password', 'people', `people/${id}`]) assert.equal((await owner.go(`/auth/${path}`)).headers.get('location'), '/', path);
+  assert.equal((await owner.go(`/auth/people/${id}/remove`, { form: {} })).status, 404);
+
+  assert.deepEqual((({ email, role }) => ({ email, role }))(await ask(member, '/account')), { email: 'member@example.com', role: 'member' });
+  assert.equal((await ask(owner, '/people')).people.length, 2);
+  assert.deepEqual((({ mayChange, mayRemove }) => [mayChange, mayRemove])(await ask(owner, `/people/${self}`)), [false, false]);
+  for (const [path, form] of [['/people'], [`/people/${self}`], [`/people/${self}/link`, {}], [`/people/${id}/role`, { role: 'owner' }]]) {
+    assert.deepEqual(await ask(member, path, form), { status: 403, message: 'Only the owner can do that.' }, path);
+    assert.equal((await ask(s.browser(), path, form)).status, 401, path);
+    assert.equal((await ask(owner, path, form, { headers: { 'x-session-person': id } })).status, 401, 'someone else’s page');
+    if (form) assert.equal((await ask(owner, path, form, { origin: 'https://elsewhere.test' })).status, 403, path);
+  }
+  for (const path of ['/people/nobody', '/people/add', `/people/${id}/link`, `/people/${id}/remove`, '/account/password']) assert.equal((await ask(owner, path)).status, 404, path);
+  assert.equal((await ask(owner, '/people/add', { 'person-email': 'nonsense', role: 'member' })).field, 'person-email');
+  assert.deepEqual(await ask(owner, `/people/${id}/role`, { role: 'owner' }), { status: 200 });
+  assert.equal((await ask(owner, `/people/${self}/role`, { role: 'member' })).status, 409);
+  assert.equal((await owner.who()).role, 'owner', 'asked first');
+  assert.equal((await ask(owner, `/people/${self}/role`, { role: 'member', sure: 'yes' })).status, 200);
+  assert.equal((await ask(owner, '/people')).status, 403);
+  assert.deepEqual(await ask(owner, '/notes'), { status: 200, notes: [] });
+
+  const change = (password) => ask(member, '/account/password', { password, 'new-password': NEW });
+  assert.equal((await change('not the password')).field, 'password');
+  assert.deepEqual(await change(GOOD), { status: 200 });
+  assert.equal((await member.who()).email, 'member@example.com');
+  assert.deepEqual([(await change('no')).status, (await change('no')).status, (await change('no')).status], [403, 403, 429]);
+  assert.deepEqual(await ask(member, `/people/${self}/remove`, {}), { status: 200 });
+  assert.equal(await owner.who(), null);
+});
+
 test('the command in the container', async (t) => {
   const s = await server(t);
   assert.match(s.people('add', OWNER, 'member').out, /first account must be owner/);

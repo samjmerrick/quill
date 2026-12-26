@@ -60,7 +60,7 @@ ${hidden('account', who.id)}
 <button class="main" type="submit" name="decision" value="allow">Allow</button>
 <button class="main second" type="submit" name="decision" value="cancel">Cancel</button>
 </form>
-<p class="hint">You can disconnect it at any time, on the Account page, under Connected agents.</p>`,
+<p class="hint">You can disconnect it at any time, in Quill’s Settings, under Connected agents.</p>`,
 });
 
 // ---------- the addresses ----------

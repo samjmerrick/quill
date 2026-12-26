@@ -6,8 +6,7 @@ module.exports = {
   icon: '/icon.svg?v=2',
   touchIcon: '/icon-180.png?v=2',
   manifest: '/manifest.webmanifest',
-  accountRows: ({ user }) => [{ title: 'Connected agents', value: require(`${__hooks}/lib/agents.js`).count($app, user), href: '/auth/agents' }],
-  removeNote: 'Their private notes and files are deleted too. Notes in workspaces stay.',
+  accountPage: 'app', // src/ui/settings.tsx
   theme: { // src/styles.css
     light: { bg: '#f6f6f5', card: '#ffffff', ink: '#1d1d1c', muted: '#6b6b69', line: '#d6d6d3', accent: '#1d1d1c', 'on-accent': '#ffffff' },
     dark: { bg: '#191919', card: '#232323', ink: '#d6d6d6', muted: '#a0a0a0', line: '#3d3d3d', accent: '#d6d6d6', 'on-accent': '#1e1e1e' },

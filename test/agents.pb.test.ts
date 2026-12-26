@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { TOOLS } from '../src/agent/tools';
 import { FORMAT } from '../src/lib/sync';
 import { accept, createWorkspace, invite, readWorkspaces, removeMember, readMembers } from '../src/lib/workspaces';
-import { asAdmin, cookieFor, cookieIn, jar, PASSWORD, person, post, QUILL, signedIn } from './quill';
+import { account, asAdmin, cookieFor, cookieIn, jar, PASSWORD, person, post, QUILL, signedIn } from './quill';
 
 (globalThis as { EventSource?: unknown }).EventSource = EventSource;
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -163,17 +163,21 @@ describe('an agent', () => {
     const [me, other] = [await signedIn(await person()), await signedIn(await person())];
     const form = await swap(await code(jar(me).cookie));
     expect(await works(form.access_token)).toBe(true);
-    expect((await fetch(`${QUILL}/auth/agents`, { headers: { Cookie: jar(me).cookie } })).headers.get('cache-control')).toBe('no-store, no-transform');
-    const page = async (who: PocketBase) => (await fetch(`${QUILL}/auth/agents`, { headers: { Cookie: jar(who).cookie } })).text();
-    expect(await page(other)).toContain('No agents are connected');
-    expect(await page(me)).toContain('This device · Last used today');
-    expect(await (await fetch(`${QUILL}/auth/account`, { headers: { Cookie: jar(me).cookie } })).text()).toMatch(/Connected agents<\/span><span class="val">1</);
-    const { id } = inputs(await page(me));
-    expect((await post('/auth/agents', { id }, { Cookie: jar(me).cookie, Origin: 'https://evil.example' })).status).toBe(403);
-    await post('/auth/agents', { id }, { Cookie: jar(other).cookie });
+    const list = async (who: PocketBase) => (await account('/agents', jar(who).cookie)).json() as Promise<Any>;
+    expect((await account('/agents', jar(me).cookie)).headers.get('cache-control')).toBe('no-store, no-transform');
+    expect(await list(other)).toEqual({ agents: [], address: `${QUILL}/mcp` });
+    const [agent] = (await list(me)).agents;
+    expect(agent).toMatchObject({ where: 'This device' });
+    expect(Date.now() - agent.used).toBeLessThan(60_000);
+    expect(JSON.stringify(agent)).not.toContain(form.access_token);
+    const { id } = agent;
+    expect((await account('/agents', '')).status).toBe(401);
+    expect((await account('/agents', jar(me).cookie, { id }, { Origin: 'https://evil.example' })).status).toBe(403);
+    // A page left open by someone else, before this person signed in.
+    expect((await account('/agents', jar(me).cookie, { id }, { 'X-Session-Person': other.authStore.record!.id })).status).toBe(401);
+    await account('/agents', jar(other).cookie, { id });
     expect(await works(form.access_token)).toBe(true);
-    expect((await post('/auth/agents', { id }, { Cookie: jar(me).cookie })).status).toBe(303);
-    expect(await page(me)).toContain('No agents are connected');
+    expect((await (await account('/agents', jar(me).cookie, { id })).json() as Any).agents).toEqual([]);
     expect(await works(form.access_token)).toBe(false);
     expect((await swap({ grant_type: 'refresh_token', refresh_token: form.refresh_token, client_id: await clientId() })).error).toBe('invalid_grant');
   });
@@ -254,8 +258,8 @@ describe('someone who isn’t meant to', () => {
     const before = await swap(await code(cookie));
     expect(await works(before.access_token)).toBe(true);
     const waiting = await code(cookie);
-    const changed = await post('/auth/account/password', { password: PASSWORD, 'new-password': 'another invented one' }, { Cookie: cookie });
-    expect(changed.status).toBe(303);
+    const changed = await account('/account/password', cookie, { password: PASSWORD, 'new-password': 'another invented one' });
+    expect(changed.status).toBe(200);
     expect(await works(before.access_token)).toBe(false);
     expect((await swap({ grant_type: 'refresh_token', refresh_token: before.refresh_token, client_id: await clientId() })).error).toBe('invalid_grant');
     expect((await swap(waiting)).error).toBe('invalid_grant');

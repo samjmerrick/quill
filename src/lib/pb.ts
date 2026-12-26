@@ -10,7 +10,7 @@ pb.autoCancellation(false);
 
 /** The person whose notes these are, from here until the page is left. */
 export function signedInAs(a: Account) {
-  pb.authStore.save('', { id: a.id, email: a.email, name: a.name, label: a.label, collectionId: '', collectionName: 'users' });
+  pb.authStore.save('', { id: a.id, email: a.email, name: a.name, role: a.role, label: a.label, collectionId: '', collectionName: 'users' });
 }
 
 // The cookie belongs to the whole browser, so another tab can sign out, or sign in as someone else, while this one has
@@ -23,4 +23,6 @@ pb.beforeSend = (url, options) => {
 let refused = () => {};
 /** Calls `fn` when the server no longer takes this person's sign-in. */
 export const onRefused = (fn: () => void) => { refused = fn; };
+/** An answer that didn't come through `pb` said so (account.ts). */
+export const signInEnded = () => refused();
 pb.afterSend = (response, data) => { if (response.status === 401) refused(); return data; };
