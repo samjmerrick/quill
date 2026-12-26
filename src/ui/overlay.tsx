@@ -7,7 +7,7 @@ export interface Item { label: string; icon?: JSX.Element; run: () => void; dang
 
 type Layer =
   | { kind: 'menu'; items: Item[]; x: number; y: number }
-  | { kind: 'popover'; render: (close: () => void) => JSX.Element; x: number; y: number; small?: boolean; id?: number }
+  | { kind: 'popover'; render: (close: () => void) => JSX.Element; x: number; y: number; id?: number }
   | { kind: 'dialog'; render: (close: () => void) => JSX.Element };
 
 let layer: Layer | null = null;
@@ -27,10 +27,10 @@ export function openMenu(items: Item[], at: Element | { x: number; y: number }) 
 }
 /** A menu in place of the last one (an item's ▸ list). */
 export const openSubmenu = (items: Item[]) => openMenu(items, lastMenu);
-/** A small panel dropped from `at`, holding anything (a form, a list); closed by clicking outside or Esc. */
-export function openPopover(render: (close: () => void) => JSX.Element, at: Element, small = false) {
+/** A small panel dropped from `at`, as wide as what it holds (a form, a list); closed by clicking outside or Esc. */
+export function openPopover(render: (close: () => void) => JSX.Element, at: Element) {
   const r = at.getBoundingClientRect();
-  layer = { kind: 'popover', render, x: r.left, y: r.bottom + 4, small, id: ++opened }; // a new one is placed afresh, also when it replaces another
+  layer = { kind: 'popover', render, x: r.left, y: r.bottom + 4, id: ++opened }; // a new one is placed afresh, also when it replaces another
   changed();
 }
 export function openDialog(render: (close: () => void) => JSX.Element) { layer = { kind: 'dialog', render }; changed(); }
@@ -58,7 +58,7 @@ export function Overlays() {
   return (
     <>
       {layer?.kind === 'menu' && <Menu items={layer.items} x={layer.x} y={layer.y} />}
-      {layer?.kind === 'popover' && <Popover key={layer.id} render={layer.render} x={layer.x} y={layer.y} small={layer.small} />}
+      {layer?.kind === 'popover' && <Popover key={layer.id} render={layer.render} x={layer.x} y={layer.y} />}
       {layer?.kind === 'dialog' && (
         <div class="modal-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
           <div class="modal" role="dialog" aria-modal="true">{layer.render(closeLayer)}</div>
@@ -76,17 +76,25 @@ export function Overlays() {
   );
 }
 
-function Popover({ render, x, y, small }: { render: (close: () => void) => JSX.Element; x: number; y: number; small?: boolean }) {
+function Popover({ render, x, y }: { render: (close: () => void) => JSX.Element; x: number; y: number }) {
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useEffect(() => {
     const m = el.current!;
     setPos({ left: Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)), top: y + m.offsetHeight > innerHeight - 8 ? Math.max(8, y - m.offsetHeight - 40) : y });
-    m.querySelector<HTMLElement>('input,textarea,select,button')?.focus();
+    const first = m.querySelector<HTMLElement>('input,textarea,select,button');
+    (first?.tagName === 'SELECT' ? m : first)?.focus(); // a dropdown would only be outlined: Tab goes to it
+    // It grows as things are added to it (a filter, a column's types): keep all of it on the screen.
+    const grown = new ResizeObserver(() => setPos((p) => {
+      const left = Math.max(8, Math.min(p.left, innerWidth - m.offsetWidth - 8)), top = Math.max(8, Math.min(p.top, innerHeight - m.offsetHeight - 8));
+      return left === p.left && top === p.top ? p : { left, top };
+    }));
+    grown.observe(m);
+    return () => grown.disconnect();
   }, []);
   return (
     <div class="menu-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
-      <div class={`menu pop${small ? " small" : ""}`} ref={el} role="dialog" style={{ left: `${pos.left}px`, top: `${pos.top}px` }}>{render(closeLayer)}</div>
+      <div class="menu pop" ref={el} tabIndex={-1} role="dialog" style={{ left: `${pos.left}px`, top: `${pos.top}px` }}>{render(closeLayer)}</div>
     </div>
   );
 }

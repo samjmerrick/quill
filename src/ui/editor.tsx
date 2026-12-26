@@ -185,7 +185,7 @@ export function NoteEditor({ doc, note, host: hostNote = note, placeholder, focu
         mountMention: (dom, attrs) => mountMention(s, dom, attrs, hostNote),
       }, {
         note,
-        pickIcon: (at, current, set) => openPopover((close) => <IconPicker current={current} set={set} close={close} />, at, true),
+        pickIcon: (at, current, set) => openPopover((close) => <IconPicker current={current} set={set} close={close} />, at),
         editMath: (at, latex, block, set) => openPopover((close) => <MathEditor latex={latex} block={block} set={set} close={close} />, at),
       }), ...(small ? [] : [FileDrop.configure({ upload: (f: File) => keepFile(s, f) })]),
       Collaboration.configure(fragment ? { fragment } : { document: doc, field: CONTENT }), Placeholder.configure({ placeholder })],

@@ -13,6 +13,7 @@ import { Eye } from './page-glyphs';
 import { title } from '../lib/notes';
 import { navigate, notePath } from '../lib/router';
 import { newRow, trashNote } from './actions';
+import { ColIcon } from './database';
 import { Board as BoardIcon, Calendar as CalendarIcon, Caret, Close, Dots, Filter as FilterIcon, Gallery as GalleryIcon, Group, Lines, List as ListIcon, Page, Plus, Sort, Table as TableIcon } from './icons';
 import { openMenu, openPopover, toast } from './overlay';
 
@@ -78,7 +79,7 @@ export function ViewBar({ s, db, view, setView, onNew }: { s: Session; db: strin
         <span class="db-newbtn">
           <button type="button" class="db-newmain" onClick={onNew}>New</button>
           <button type="button" class="db-newmore" aria-label="New from a template" title="Templates"
-            onClick={(e) => openPopover((close) => <Templates db={db} close={close} />, e.currentTarget, true)}><Caret /></button>
+            onClick={(e) => openPopover((close) => <Templates db={db} close={close} />, e.currentTarget)}><Caret /></button>
         </span>
       </div>
     </div>
@@ -132,8 +133,10 @@ function ViewSettings({ db, viewId, kind, close }: { db: string; viewId: string;
   const all = choices(cols);
   const save = (patch: Partial<View>) => saveView(s.treeDoc, db, { ...view, ...patch });
   const title = { filter: 'Filter', sort: 'Sort', group: view.kind === 'board' ? 'Board columns' : view.kind === 'calendar' ? 'Calendar by' : 'Group', layout: 'Layout', fields: view.kind === 'table' ? 'Columns' : 'Card fields' }[kind];
+  const width = kind === 'sort' && view.sorts.length ? ' wide' : kind === 'filter' && view.filters.length + view.groups.length ? ' widest' : '';
+  const pick = (patch: Partial<View>) => { save(patch); close(); };
   return (
-    <div class="pop-body">
+    <div class={`pop-body${width}`}>
       <h2 class="pop-title">{title}</h2>
       {kind === 'filter' && <Filters view={view} cols={cols} all={all} save={save} />}
       {kind === 'sort' && <>
@@ -153,13 +156,7 @@ function ViewSettings({ db, viewId, kind, close }: { db: string; viewId: string;
         {view.sorts.length > 1 && <p class="muted view-note">Sorted by the first, then the next where those are equal.</p>}
       </>}
       {kind === 'layout' && (
-        <div class="move-list" role="listbox" aria-label="Layout">
-          {LAYOUTS.map((l) => (
-            <button type="button" role="option" key={l} aria-selected={view.kind === l} class={`move-it${view.kind === l ? ' cur' : ''}`} onClick={() => { save({ kind: l }); close(); }}>
-              <span class="opt-mark">{view.kind === l ? '✓' : ''}</span>{LAYOUT_ICON[l]()}<span class="ell">{LAYOUT_LABEL[l]}</span>
-            </button>
-          ))}
-        </div>
+        <PickList label="Layout" now={view.kind} pick={(l) => pick({ kind: l as Layout })} items={LAYOUTS.map((l) => ({ id: l, name: LAYOUT_LABEL[l], icon: LAYOUT_ICON[l]() }))} />
       )}
       {kind === 'fields' && view.kind === 'table' && <>
         {cols.map((c) => (
@@ -180,29 +177,35 @@ function ViewSettings({ db, viewId, kind, close }: { db: string; viewId: string;
         {!cols.length && <p class="menu-empty">Add a column to the table to show it on cards.</p>}
         {view.kind === 'board' && <p class="muted view-note">The board's own column is the column the card is in.</p>}
       </>}
-      {kind === 'group' && view.kind === 'board' && (
-        <select class="field" aria-label="Board columns" value={boardColumn(cols, view)?.id ?? ''} onChange={(e) => save({ by: e.currentTarget.value })}>
-          {!cols.some((c) => c.type === 'choice') && <option value="">No choice columns</option>}
-          {cols.filter((c) => c.type === 'choice').map((c) => <option value={c.id} key={c.id}>{colName(c)}</option>)}
-        </select>
-      )}
+      {kind === 'group' && view.kind === 'board' && (cols.some((c) => c.type === 'choice')
+        ? <PickList label="Board columns" now={boardColumn(cols, view)?.id ?? ''} pick={(by) => pick({ by })} items={colItems(cols.filter((c) => c.type === 'choice'))} />
+        : <p class="menu-empty">No choice columns.</p>)}
       {kind === 'group' && view.kind === 'calendar' && (() => {
         const rows = rowsOf(s.read, s.treeDoc, db, cols);
         const dates = cols.filter((c) => isDateColumn(c, rows));
-        return <>
-          <select class="field" aria-label="Calendar by" value={calendarColumn(cols, view, rows)?.id ?? ''} onChange={(e) => save({ date: e.currentTarget.value })}>
-            {!dates.length && <option value="">No date columns</option>}
-            {dates.map((c) => <option value={c.id} key={c.id}>{colName(c)}</option>)}
-          </select>
-          {!dates.length && <p class="muted view-note">Add a date column to the table to place entries on a calendar.</p>}
-        </>;
+        return dates.length
+          ? <PickList label="Calendar by" now={calendarColumn(cols, view, rows)?.id ?? ''} pick={(date) => pick({ date })} items={colItems(dates)} />
+          : <p class="menu-empty">Add a date column to the table to place entries on a calendar.</p>;
       })()}
       {kind === 'group' && view.kind !== 'board' && view.kind !== 'calendar' && (
-        <select class="field" aria-label="Group by" value={view.group} onChange={(e) => save({ group: e.currentTarget.value })}>
-          <option value="">No grouping</option>
-          {cols.map((c) => <option value={c.id} key={c.id}>{colName(c)}</option>)}
-        </select>
+        <PickList label="Group by" now={view.group} pick={(group) => pick({ group })} items={[{ id: '', name: 'No grouping' }, ...colItems(cols)]} />
       )}
+    </div>
+  );
+}
+
+interface PickItem { id: string; name: string; icon?: preact.JSX.Element }
+const colItems = (cols: Column[]): PickItem[] => cols.map((c) => ({ id: c.id, name: colName(c), icon: <ColIcon col={c} /> }));
+
+/** One of a few to choose, the current one ticked. */
+function PickList({ label, items, now, pick }: { label: string; items: PickItem[]; now: string; pick: (id: string) => void }) {
+  return (
+    <div class="move-list" role="listbox" aria-label={label}>
+      {items.map((it) => (
+        <button type="button" role="option" key={it.id} aria-selected={it.id === now} class="move-it" onClick={() => pick(it.id)}>
+          <span class="menu-ic">{it.icon}</span><span class="ell">{it.name}</span>{it.id === now && <span class="menu-check" aria-hidden="true">✓</span>}
+        </button>
+      ))}
     </div>
   );
 }
@@ -287,7 +290,7 @@ function Templates({ db, close }: { db: string; close: () => void }) {
   const def = defaultTemplate(s.read, s.treeDoc, db);
   const make = (tpl: string) => { close(); navigate(notePath(newRow(s, db, tpl))); };
   return (
-    <div class="pop-body tpl-menu">
+    <div class="pop-body mid tpl-menu">
       <h2 class="pop-title">New from a template</h2>
       {[...tpls.map((n) => ({ id: n.id, name: title(n) })), { id: '', name: 'Empty' }].map((t) => (
         <div class="opt" key={t.id || 'empty'}>
