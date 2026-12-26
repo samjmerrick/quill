@@ -144,7 +144,7 @@ export function mountMedia(s: Session): MediaMount {
 /** A row's files in a Files column: chips that open them; the cell opens a list to add and remove them. */
 export function FilesCell({ s, col, row }: { s: Session; col: Column; row: Row }) {
   const files = filesIn(notesOf(s.treeDoc).get(row.note.id), col.id);
-  const edit = (at: Element) => openPopover((close) => <FilesPicker colId={col.id} name={col.name || 'Files'} rowId={row.note.id} close={close} />, at, true);
+  const edit = (at: Element) => openPopover((close) => <FilesPicker colId={col.id} name={col.name || 'Files'} rowId={row.note.id} close={close} />, at);
   return (
     <div class="cell-pick cell-files" role="button" tabIndex={0} aria-label={`${col.name || 'Files'}: add or remove files`}
       onClick={(e) => { if (!(e.target as Element).closest('a')) edit(e.currentTarget as Element); }}
@@ -162,7 +162,7 @@ function FilesPicker({ colId, name, rowId, close }: { colId: string; name: strin
     addFiles(s.treeDoc, rowId, colId, kept);
   });
   return (
-    <div class="pop-body">
+    <div class="pop-body mid">
       <h2 class="pop-title">{name}</h2>
       <div class="move-list" role="list">
         {files.map((f) => (

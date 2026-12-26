@@ -8,7 +8,7 @@ import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import * as Y from 'yjs';
-import { columnsOf, isRow, rowsOf, show } from '../lib/databases';
+import { columnsOf, propertiesOf, isRow, rowsOf, show } from '../lib/databases';
 import { children, createNote, inTrash, setNote, title, type Note } from '../lib/notes';
 import { richExtensions } from '../lib/rich';
 import { navigate, notePath } from '../lib/router';
@@ -798,7 +798,7 @@ function Props({ s, n }: { s: Session; n: Note }) {
     const db = t.notes.get(n.parent)!;
     const cols = columnsOf(s.treeDoc, db.id);
     const r = rowOf(s, db.id, cols, n.id);
-    for (const c of cols) { const v = show(c, r?.values.get(c.id)); if (v) list.push([c.name, v]); }
+    for (const c of propertiesOf(s.treeDoc, db.id, cols).shown) { const v = show(c, r?.values.get(c.id)); if (v) list.push([c.name, v]); }
     list.push(['In', title(db)]);
   } else {
     if (n.kind === WHITEBOARD) list.push(['Whiteboard', '']);
@@ -868,7 +868,7 @@ function SelectionBar({ s, doc, items, box, edit, remove, duplicate, front, back
             {BOARD_COLOURS.map((c) => <button type="button" class={`wb-sw${c === colour ? ' on' : ''}`} style={{ background: `var(--wb-${c}-bg)`, borderColor: `var(--wb-${c})` }}
               aria-label={COLOUR_NAME[c]} title={COLOUR_NAME[c]} onClick={() => { all({ colour: c }); close(); }} />)}
           </div>
-        ), e.currentTarget, true)}>
+        ), e.currentTarget)}>
           <span class="wb-sw" style={{ background: `var(--wb-${colour}-bg)`, borderColor: `var(--wb-${colour})` }} /><span>Colour</span>
         </button>
       )}

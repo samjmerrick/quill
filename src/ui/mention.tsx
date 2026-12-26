@@ -11,6 +11,7 @@ import { dayKey, friendlyDate, MENTION, parseDate } from '../lib/mention';
 import { navigate, notePath } from '../lib/router';
 import { SessionCtx, useSession, type Session } from '../lib/session';
 import { Calendar } from './icons';
+import { type Beside, besideLine, besideStyle } from './overlay';
 import { livesElsewhere, PageIcon } from './page-icon';
 
 /** A mention in the text: a page (icon and title, a click opens it) or a date. */
@@ -71,7 +72,7 @@ function atQuery(editor: Editor): { query: string; from: number; to: number } | 
 
 const keep = (e: MouseEvent) => e.preventDefault(); // a click on the menu leaves the text focused
 
-interface At { query: string; from: number; to: number; x: number; y: number; above: boolean }
+interface At extends Beside { query: string; from: number; to: number }
 
 /** The @ menu for one editor, editing the text `doc` (whose own page isn't offered). */
 export function MentionMenu({ s, editor, doc }: { s: Session; editor: Editor; doc: Y.Doc }) {
@@ -100,11 +101,8 @@ export function MentionMenu({ s, editor, doc }: { s: Session; editor: Editor; do
         if (atRef.current) setAt(atRef.current = null);
         return;
       }
-      const c = editor.view.coordsAtPos(a.from);
-      const h = visualViewport?.height ?? innerHeight;
-      const above = c.bottom + 320 > h && c.top > 320;
       if (atRef.current?.query !== a.query) setHi(hiRef.current = 0);
-      setAt(atRef.current = { ...a, x: c.left, y: above ? c.top - 6 : c.bottom + 6, above });
+      setAt(atRef.current = { ...a, ...besideLine(editor.view.coordsAtPos(a.from)) });
     };
     const blur = () => setAt(atRef.current = null);
     const key = (e: KeyboardEvent) => {
@@ -137,7 +135,7 @@ export function MentionMenu({ s, editor, doc }: { s: Session; editor: Editor; do
   const firstDate = items.findIndex((p) => p.kind === 'date');
   return (
     <div class={`menu rt-slash mention-menu${at.above ? ' above' : ''}`} role="listbox" aria-label="Mention"
-      style={{ left: `${Math.max(8, Math.min(at.x, innerWidth - 268))}px`, ...(at.above ? { bottom: `${innerHeight - at.y}px` } : { top: `${at.y}px` }) }}>
+      style={besideStyle(at, 260)}>
       <div class="menu-items">
         {items.map((p, n) => (
           <>

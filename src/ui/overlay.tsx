@@ -7,8 +7,8 @@ export interface Item { label: string; icon?: JSX.Element; run: () => void; dang
 
 type Layer =
   | { kind: 'menu'; items: Item[]; x: number; y: number }
-  | { kind: 'popover'; render: (close: () => void) => JSX.Element; x: number; y: number; small?: boolean; id?: number }
-  | { kind: 'dialog'; render: (close: () => void) => JSX.Element };
+  | { kind: 'popover'; render: (close: () => void) => JSX.Element; x: number; y: number; id?: number }
+  | { kind: 'dialog'; render: (close: () => void) => JSX.Element; cls?: string; label?: string };
 
 let layer: Layer | null = null;
 let opened = 0;
@@ -27,13 +27,14 @@ export function openMenu(items: Item[], at: Element | { x: number; y: number }) 
 }
 /** A menu in place of the last one (an item's ▸ list). */
 export const openSubmenu = (items: Item[]) => openMenu(items, lastMenu);
-/** A small panel dropped from `at`, holding anything (a form, a list); closed by clicking outside or Esc. */
-export function openPopover(render: (close: () => void) => JSX.Element, at: Element, small = false) {
+/** A small panel dropped from `at`, as wide as what it holds (a form, a list); closed by clicking outside or Esc. */
+export function openPopover(render: (close: () => void) => JSX.Element, at: Element) {
   const r = at.getBoundingClientRect();
-  layer = { kind: 'popover', render, x: r.left, y: r.bottom + 4, small, id: ++opened }; // a new one is placed afresh, also when it replaces another
+  layer = { kind: 'popover', render, x: r.left, y: r.bottom + 4, id: ++opened }; // a new one is placed afresh, also when it replaces another
   changed();
 }
-export function openDialog(render: (close: () => void) => JSX.Element) { layer = { kind: 'dialog', render }; changed(); }
+/** `cls` is for one laid out in its own way, and `label` its name. */
+export function openDialog(render: (close: () => void) => JSX.Element, { cls, label }: { cls?: string; label?: string } = {}) { layer = { kind: 'dialog', render, cls, label }; changed(); }
 export function closeLayer() { layer = null; changed(); }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -44,6 +45,20 @@ export function toast(text: string, action?: { label: string; run: () => void },
   if (!stay) toastTimer = setTimeout(() => { toastNow = null; changed(); }, action ? 6000 : 3000);
   changed();
 }
+
+/** Where a menu for what's being typed goes: under the line, or over it where there's more room, and no taller than that room. */
+export interface Beside { x: number; y: number; above: boolean; room: number }
+export function besideLine(line: { left: number; top: number; bottom: number }): Beside {
+  const v = visualViewport; // what a phone's keyboard leaves
+  const top = v?.offsetTop ?? 0;
+  const over = line.top - top - 14, under = top + (v?.height ?? innerHeight) - line.bottom - 14; // 6 from the line, 8 from the edge
+  const above = under < 320 && over > under;
+  return { x: line.left, y: above ? line.top - 6 : line.bottom + 6, above, room: Math.max(0, above ? over : under) };
+}
+export const besideStyle = (b: Beside, width: number) => ({
+  left: `${Math.max(8, Math.min(b.x, innerWidth - width - 8))}px`, maxHeight: `min(420px, 70vh, ${b.room}px)`,
+  ...(b.above ? { bottom: `${innerHeight - b.y}px` } : { top: `${b.y}px` }),
+});
 
 /** Mount once: draws whatever is open. */
 export function Overlays() {
@@ -58,10 +73,10 @@ export function Overlays() {
   return (
     <>
       {layer?.kind === 'menu' && <Menu items={layer.items} x={layer.x} y={layer.y} />}
-      {layer?.kind === 'popover' && <Popover key={layer.id} render={layer.render} x={layer.x} y={layer.y} small={layer.small} />}
+      {layer?.kind === 'popover' && <Popover key={layer.id} render={layer.render} x={layer.x} y={layer.y} />}
       {layer?.kind === 'dialog' && (
-        <div class="modal-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
-          <div class="modal" role="dialog" aria-modal="true">{layer.render(closeLayer)}</div>
+        <div class={`modal-layer${layer.cls ? ` ${layer.cls}-layer` : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
+          <div class={`modal${layer.cls ? ` ${layer.cls}` : ''}`} role="dialog" aria-modal="true" aria-label={layer.label}>{layer.render(closeLayer)}</div>
         </div>
       )}
       {toastNow && (
@@ -76,17 +91,25 @@ export function Overlays() {
   );
 }
 
-function Popover({ render, x, y, small }: { render: (close: () => void) => JSX.Element; x: number; y: number; small?: boolean }) {
+function Popover({ render, x, y }: { render: (close: () => void) => JSX.Element; x: number; y: number }) {
   const el = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   useEffect(() => {
     const m = el.current!;
     setPos({ left: Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)), top: y + m.offsetHeight > innerHeight - 8 ? Math.max(8, y - m.offsetHeight - 40) : y });
-    m.querySelector<HTMLElement>('input,textarea,select,button')?.focus();
+    const first = m.querySelector<HTMLElement>('input,textarea,select,button');
+    (first?.tagName === 'SELECT' ? m : first)?.focus(); // a dropdown would only be outlined: Tab goes to it
+    // It grows as things are added to it (a filter, a column's types): keep all of it on the screen.
+    const grown = new ResizeObserver(() => setPos((p) => {
+      const left = Math.max(8, Math.min(p.left, innerWidth - m.offsetWidth - 8)), top = Math.max(8, Math.min(p.top, innerHeight - m.offsetHeight - 8));
+      return left === p.left && top === p.top ? p : { left, top };
+    }));
+    grown.observe(m);
+    return () => grown.disconnect();
   }, []);
   return (
     <div class="menu-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
-      <div class={`menu pop${small ? " small" : ""}`} ref={el} role="dialog" style={{ left: `${pos.left}px`, top: `${pos.top}px` }}>{render(closeLayer)}</div>
+      <div class="menu pop" ref={el} tabIndex={-1} role="dialog" style={{ left: `${pos.left}px`, top: `${pos.top}px` }}>{render(closeLayer)}</div>
     </div>
   );
 }

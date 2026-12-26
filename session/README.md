@@ -43,7 +43,7 @@ On a development server, proxy both `/api` and `/auth`, and set `PUBLIC_URL` to 
 | `tagline`, `icon`, `touchIcon`, `manifest` | For the pages. The paths are on your site and need no sign-in |
 | `theme: { light, dark }` | Each with any of `bg`, `card`, `ink`, `muted`, `line`, `accent`, `on-accent`, `error`, `error-bg` and `heading-font`. Missing values are neutral. With only one of the two, the pages keep that look whatever the device prefers. The heading font must be on the device already |
 | `roles` | Default `['owner', 'member']`. The first manages people, the last is the default |
-| `accountPage` | Default true. False removes `/auth/account` and `/auth/people`, for an app with one user |
+| `accountPage` | Default true. False removes `/auth/account` and `/auth/people`, for an app with one user. `'app'` for an app that [shows them itself](#in-the-app-instead): opened in a browser, they lead to `home` |
 | `accountFrom` | Where the link to `/auth/account` is in your app, such as `/#/settings`: the back arrow leads there. Without it, the page has a cross that leads to `home` |
 | `accountRows` | `({ user, who }) => [{ title, value, href }]`: your own rows on the account page |
 | `removeNote` | What else goes when a person is removed, as a sentence. Default "Everything they have here is deleted too." |
@@ -99,7 +99,29 @@ ${group([codeRow('https://app.example.com/mcp')], { caption: 'Connect another', 
 - `row({ title, sub, value, strong, tone })` is plain text. With `href` the whole row is a link, with `action` a button that posts `fields`, and with `button` too, only a small button on the right does.
 - `codeRow(text)` holds an address or code to copy.
 
+`asData` says that the app asked for data: answer with `json(status, body)`, from the same module as `redirect`.
+
 They escape the text they are given. It asks people to sign in first, and refuses forms from other sites. `form` is null when the page is only opened. A `Problem` thrown is shown to the person.
+
+### In the app instead
+
+An app can show all of this itself, with `accountPage: 'app'`. `account` in `browser.js` asks the same addresses for data (`Accept: application/json`), with the same checks and limits:
+
+```js
+import { account } from './session/browser.js';
+
+const person = me.id; // refused with 401 if someone else has signed in since, in another tab
+await account('/account', { person });                    // { id, email, name, role, lacks }
+await account('/account/password', { person, form: { password, 'new-password': chosen } }); // signs out everywhere else
+await account('/people', { person });                     // { people: [{ id, email, name, role, lacks }] }, for the first role only, like the rest
+await account(`/people/${id}`, { person });               // that person, with mayChange (the role) and mayRemove
+await account(`/people/${id}/link`, { person, form: {} }); // { id, email, url, until }: a new password link, shown once
+await account(`/people/${id}/role`, { person, form: { role } }); // for your own, 409 without sure: 'yes'
+await account(`/people/${id}/remove`, { person, form: {} });
+await account('/people/add', { person, form: { 'person-email': email, role } }); // a password link, as above
+```
+
+Whatever changes something and has nothing to show answers `{}`. What goes wrong is thrown, with a `message` for the person, the `status` and perhaps the `field`. A new password also ends the page's live updates: subscribe again after it.
 
 ## Settings
 

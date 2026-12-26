@@ -14,7 +14,7 @@ Give the client the address of your Quill with `/mcp` after it:
 - **Another client:** if it's sent back to an address other than one on your own computer, add that address to
   `MCP_REDIRECT_URLS` ([Settings](hosting.md#settings)).
 
-Quill then opens a page that says which app is asking and where access would go, and you allow it or not. **Account… ›
+Quill then opens a page that says which app is asking and where access would go, and you allow it or not. **Settings… ›
 Connected agents**, in the workspace menu, lists your agents, with **Disconnect**.
 
 ## What it may do

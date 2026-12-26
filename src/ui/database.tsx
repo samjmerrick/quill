@@ -5,13 +5,14 @@ import type * as preact from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useSession } from '../lib/session';
 import {
-  addColumn, addOption, addRelation, CALC_LABEL, CALCS, calcKind, canChangeType, CHANGEABLE, changeType, columnsOf, COLUMN_TYPES, isComputed, moveColumn, placeRow, nameWidth, removeColumn, removeOption, renameColumn, ROW_NAME, rowsOf,
+  addColumn, addOption, addRelation, CALC_LABEL, CALCS, calcKind, canChangeType, CHANGEABLE, changeType, columnsOf, COLUMN_TYPES, hideProperty, isComputed, moveProperty, placeRow, nameWidth, removeColumn, removeOption, renameColumn, ROW_NAME, rowsOf,
   linkOf, setColumnWidth, setFormula, setNameWidth, setRollup, setValue, show, toggleLink, toggleOption,
-  MIN_WIDTH, OPTION_COLOURS, setColumnIcon, setOption, duplicateColumn,
+  MIN_WIDTH, OPTION_COLOURS, setColumnIcon, setOption, duplicateColumn, propertiesOf,
   TYPE_LABEL, type Calc, type Column, type ColumnType, type Row, type Value,
 } from '../lib/databases';
+import { isFolded, propsKey, setFolded } from '../lib/folds';
 import { FUNCTIONS, isFunction, tokenize } from '../lib/formula';
-import { arrange, hideColumn, kindOf, tableColumns, viewIn, viewsOf, type View } from '../lib/views';
+import { arrange, hideColumn, kindOf, moveInView, tableColumns, viewIn, viewsOf, type View } from '../lib/views';
 import { Board, Gallery } from './board';
 import { CalendarView, List } from './calendar';
 import { onOpenView, rememberedView, rememberView, ViewBar } from './view-bar';
@@ -19,15 +20,15 @@ import { createNote, inTrash, setNote, title, type Note } from '../lib/notes';
 import { navigate, notePath } from '../lib/router';
 import type { Session } from '../lib/session';
 import { DRAG, dragProps, moveDialog, newRow, trashNote } from './actions';
-import { Aa, Calendar, CheckBox, Choice, Clock, Dots, Edit, External, Fx, Grip, Hash, Lines, Mail, Move, Phone, Plus, Relation, Sigma, Tags, Trash, Turn } from './icons';
-import { Copy, EyeOff } from './page-glyphs';
+import { Aa, Calendar, CheckBox, Chev, Choice, Clock, Dots, Edit, External, Fx, Grip, Hash, Lines, Mail, Move, Phone, Plus, Relation, Sigma, Tags, Trash, Turn } from './icons';
+import { Copy, Eye, EyeOff } from './page-glyphs';
 import { openMenu, openPopover, openSubmenu, toast } from './overlay';
 import { Clip } from './icons';
 import { HBar } from './hbar';
 import { FilesCell } from './media';
 import { OptChip, OptChips } from './option-chip';
 import { IconOf, livesElsewhere, PageIcon, pickAnyIcon } from './page-icon';
-import { beforeOf, useReorder } from './reorder';
+import { useReorder } from './reorder';
 
 export const TYPE_ICON: Record<ColumnType, () => preact.JSX.Element> = {
   text: () => <Lines size={14} />, number: () => <Hash size={14} />, date: () => <Calendar size={14} />,
@@ -96,8 +97,8 @@ export function Cell({ s, db, col, row, full }: { s: Session; db: string; col: C
     case 'relation':
       return (
         <div class="cell-pick cell-rel" role="button" tabIndex={0} aria-label={`${colName(col)}: choose rows`}
-          onClick={(e) => { if (!(e.target as Element).closest('a')) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element, true); }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element, true); }}>
+          onClick={(e) => { if (!(e.target as Element).closest('a')) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openPopover((close) => <LinkPicker db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget as Element); }}>
           {((v as string[] | undefined) ?? []).map((r) => (
             <a class="chip chip-page" key={r} href={notePath(r)} onClick={(e) => { e.preventDefault(); navigate(notePath(r)); }}><PageIcon n={s.read.notes.get(r)} size={12} /><span class="ell">{col.label?.(r)}</span></a>
           ))}
@@ -114,7 +115,7 @@ export function Cell({ s, db, col, row, full }: { s: Session; db: string; col: C
     default: {
       const picked = [v].flat().filter((x): x is string => typeof x === 'string');
       return (
-        <button type="button" class="cell-pick" aria-label={col.name} onClick={(e) => openPopover((close) => <Choices db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget, true)}>
+        <button type="button" class="cell-pick" aria-label={col.name} onClick={(e) => openPopover((close) => <Choices db={db} colId={col.id} rowId={id} close={close} />, e.currentTarget)}>
           <OptChips col={col} v={picked} />
         </button>
       );
@@ -154,7 +155,7 @@ function Choices({ db, colId, rowId, close }: { db: string; colId: string; rowId
     setName('');
   };
   return (
-    <div class="pop-body">
+    <div class="pop-body mid">
       <h2 class="pop-title">{col.name || TYPE_LABEL[col.type]}</h2>
       <div class="move-list" role="listbox" aria-multiselectable={multi}>
         {col.options.map((o) => [
@@ -190,7 +191,7 @@ const scrollTo = (id: string) => setTimeout(() => document.querySelector(`th[dat
 /** The column types to add, two to a row. A relation, rollup or formula opens its set-up straight away. */
 function addColumnMenu(s: Session, db: string, at: Element) {
   openPopover((close) => (
-    <div class="pop-body">
+    <div class="pop-body wide">
       <h2 class="pop-title">Add a column</h2>
       <div class="type-grid" role="menu">
         {COLUMN_TYPES.map((t) => (
@@ -232,9 +233,9 @@ function askRemove(s: Session, db: string, col: Column, at: Element) {
   const other = col.type === 'relation' ? s.read.notes.get(col.target ?? '') : undefined;
   const pair = other && !col.back ? columnsOf(s.treeDoc, other.id).find((c) => c.id === col.pair) : undefined;
   openPopover((close) => (
-    <div class="pop-body">
-      <p class="pop-title">Remove “{colName(col)}”{isComputed(col.type) ? '' : ' and its values'} from every row?{pair && other ? ` Its matching column “${colName(pair)}” on ${title(other)} goes too.` : ''}</p>
-      <form class="pop-form" onSubmit={(e) => { e.preventDefault(); close(); removeColumn(s.treeDoc, db, col); }}>
+    <div class="pop-body ask">
+      <p class="pop-ask">Remove “{colName(col)}”{isComputed(col.type) ? '' : ' and its values'} from every row?{pair && other ? ` Its matching column “${colName(pair)}” on ${title(other)} goes too.` : ''}</p>
+      <form class="pop-form pop-foot" onSubmit={(e) => { e.preventDefault(); close(); removeColumn(s.treeDoc, db, col); }}>
         <button type="button" class="btn" onClick={close}>Cancel</button>
         <button type="submit" class="btn danger">Remove</button>
       </form>
@@ -242,7 +243,7 @@ function askRemove(s: Session, db: string, col: Column, at: Element) {
   ), at);
 }
 
-/** A property's name on a row's page, clicked: renamed in place, its type changed, set up, copied or removed. */
+/** A property's name on a row's page, clicked: renamed in place, its type changed, set up, hidden, copied or removed. */
 function PropMenu({ db, colId, rowId, at, close }: { db: string; colId: string; rowId: string; at: Element; close: () => void }) {
   const s = useSession();
   const [types, setTypes] = useState(false);
@@ -250,9 +251,14 @@ function PropMenu({ db, colId, rowId, at, close }: { db: string; colId: string; 
   useEffect(() => { if (!matchMedia('(pointer: coarse)').matches) input.current?.select(); }, []);
   const col = columnsOf(s.treeDoc, db).find((c) => c.id === colId);
   if (!col) return <p class="menu-empty">This property isn't here any more.</p>;
+  const hidden = propertiesOf(s.treeDoc, db).hidden.some((c) => c.id === colId);
+  const hide = () => {
+    hideProperty(s.treeDoc, db, colId, true);
+    toast(`Hid “${colName(col)}” on every page in ${title(s.read.notes.get(db))}`, { label: 'Undo', run: () => hideProperty(s.treeDoc, db, colId, false) });
+  };
   const then = (fn: () => void) => () => { close(); fn(); };
   return (
-    <div class="pop-body prop-menu">
+    <div class={`pop-body prop-menu${types ? ' wide' : ' mid'}`}>
       <div class="prop-head">
         <button type="button" class="prop-icbtn" title="Change icon" aria-label="Change icon" onClick={() => { close(); changeIcon(s, db, col, at); }}><ColIcon col={col} size={16} /></button>
         <input ref={input} class="field" value={col.name} placeholder={TYPE_LABEL[col.type]} aria-label="Property name"
@@ -272,6 +278,9 @@ function PropMenu({ db, colId, rowId, at, close }: { db: string; colId: string; 
         {col.type === 'relation' && <button type="button" role="menuitem" class="move-it" onClick={then(() => openPopover((c) => <RelationSetup db={db} colId={col.id} close={c} />, at))}><Relation size={14} /><span>Edit relation…</span></button>}
         {col.type === 'rollup' && <button type="button" role="menuitem" class="move-it" onClick={then(() => openPopover((c) => <RollupSetup db={db} colId={col.id} close={c} />, at))}><Sigma size={14} /><span>Edit rollup…</span></button>}
         {col.type === 'formula' && <button type="button" role="menuitem" class="move-it" onClick={then(() => openPopover((c) => <FormulaEditor db={db} colId={col.id} rowId={rowId} close={c} />, at))}><Fx size={14} /><span>Edit formula…</span></button>}
+        <button type="button" role="menuitem" class="move-it" onClick={then(hidden ? () => hideProperty(s.treeDoc, db, col.id, false) : hide)}>
+          {hidden ? <Eye size={14} /> : <EyeOff size={14} />}<span>{hidden ? 'Always show property' : 'Hide property'}</span>
+        </button>
         {col.type !== 'relation' && <button type="button" role="menuitem" class="move-it" onClick={then(() => duplicateColumn(s.treeDoc, db, col.id))}><Copy size={14} /><span>Duplicate property</span></button>}
         <button type="button" role="menuitem" class="move-it danger" onClick={then(() => askRemove(s, db, col, at))}><Trash size={14} /><span>Remove property</span></button>
       </div>
@@ -304,7 +313,7 @@ function RelationSetup({ db, colId, close }: { db: string; colId?: string; close
     close();
   };
   return (
-    <form class="pop-body setup" onSubmit={(e) => { e.preventDefault(); done(); }}>
+    <form class="pop-body wide setup" onSubmit={(e) => { e.preventDefault(); done(); }}>
       <h2 class="pop-title">{col ? `${colName(col)} · relation` : 'New relation'}</h2>
       <label class="setup-row"><span>{col?.back ? 'Links from' : 'Links to'}</span>
         <select class="field" value={target} disabled={!!col} aria-label="Links to" onChange={(e) => {
@@ -319,7 +328,7 @@ function RelationSetup({ db, colId, close }: { db: string; colId?: string; close
       {(!col || pair) && <label class="setup-row"><span>Show on {target === db ? 'this database' : title(other)} as</span><input class="field" value={back} aria-label="Matching column name" onInput={(e) => setBack(e.currentTarget.value)} /></label>}
       {col && !pair && <p class="muted view-note">One-way: the matching column on {title(other)} was removed.</p>}
       {!col && <p class="muted view-note">Links show on both databases.</p>}
-      <div class="pop-form setup-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="submit" class="btn pri" disabled={!other}>{col ? 'Done' : 'Add relation'}</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="submit" class="btn pri" disabled={!other}>{col ? 'Done' : 'Add relation'}</button></div>
     </form>
   );
 }
@@ -338,7 +347,7 @@ function RollupSetup({ db, colId, close }: { db: string; colId: string; close: (
   const calcs = CALCS.filter((c) => c === 'count' || c === 'count_values' || c === 'show' || (calcKind(c) === 'number' ? kind === 'number' || kind === 'formula' : kind === 'date'));
   const save = (patch: { rel?: string; of?: string; fn?: Calc }) => setRollup(s.treeDoc, db, col, patch);
   return (
-    <div class="pop-body setup">
+    <div class="pop-body wide setup">
       <h2 class="pop-title">{colName(col)} · rollup</h2>
       <label class="setup-row"><span>Name</span><input class="field" value={col.name} aria-label="Column name" onInput={(e) => renameColumn(s.treeDoc, db, col, e.currentTarget.value)} /></label>
       {!rels.length && <p class="muted view-note">A rollup reads through a relation: add a relation column first.</p>}
@@ -359,7 +368,7 @@ function RollupSetup({ db, colId, close }: { db: string; colId: string; close: (
           {calcs.map((c) => <option value={c} key={c}>{CALC_LABEL[c]}</option>)}
         </select>
       </label>
-      <div class="pop-form setup-foot"><button type="button" class="btn pri" onClick={close}>Done</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn pri" onClick={close}>Done</button></div>
     </div>
   );
 }
@@ -388,7 +397,7 @@ export function FormulaEditor({ db, colId, rowId, close }: { db: string; colId: 
   };
   const save = () => { if (draft !== col.formula) setFormula(s.treeDoc, db, col, draft); close(); };
   return (
-    <div class="pop-body setup fx">
+    <div class="pop-body wide setup fx">
       <h2 class="pop-title">{colName(col)} · formula</h2>
       <div class="fx-box">
         <pre class="fx-hl" aria-hidden="true">{toks.map((t, i) => {
@@ -408,7 +417,7 @@ export function FormulaEditor({ db, colId, rowId, close }: { db: string; colId: 
       <div class="fx-help fns">
         {['+ − × ÷', ...FUNCTIONS].map((f) => <button type="button" class="fx-chip" key={f} onClick={() => insert(f === '+ − × ÷' ? ' + ' : f)}>{f}</button>)}
       </div>
-      <div class="pop-form setup-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="button" class="btn pri" onClick={save}>Done</button></div>
+      <div class="pop-form pop-foot"><button type="button" class="btn" onClick={close}>Cancel</button><button type="button" class="btn pri" onClick={save}>Done</button></div>
     </div>
   );
 }
@@ -431,7 +440,7 @@ function LinkPicker({ db, colId, rowId, close }: { db: string; colId: string; ro
     setQ('');
   };
   return (
-    <div class="pop-body">
+    <div class="pop-body mid">
       <h2 class="pop-title">{colName(col)} · {title(target)}</h2>
       <input class="field" placeholder={`Find a row in ${title(target)}…`} aria-label="Find a row" value={q} onInput={(e) => setQ(e.currentTarget.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (shown[0]) toggleLink(s.treeDoc, rowId, col, shown[0].id, !linked.has(shown[0].id)); else if (needle) add(); } }} />
@@ -467,13 +476,13 @@ export function DatabaseTable({ s, db, bare, host }: { s: Session; db: Note; bar
   const [drag, setDrag] = useState<{ col: string; w: number } | null>(null); // a column being resized: its width so far
   // Narrower to begin with on a phone, so a new column is on the screen.
   const small = !matchMedia('(min-width: 800px)').matches;
-  const wName = drag?.col === '' ? drag.w : nameWidth(s.treeDoc, db.id) || (small ? 140 : 240);
+  const wName = drag?.col === '' ? drag.w : nameWidth(s.treeDoc, db.id) || (small ? 180 : 240);
   const wOf = (c: Column) => (drag?.col === c.id ? drag.w : c.width || (small ? 130 : 160));
-  const resetName = () => setNameWidth(s.treeDoc, db.id, small ? 140 : 240);
+  const resetName = () => setNameWidth(s.treeDoc, db.id, small ? 180 : 240);
   const visible = tableColumns(cols, view);
   const total = wName + visible.reduce((n, c) => n + wOf(c), 0) + 34;
   // A column or row being dragged over: where it would go.
-  const cols_ = useReorder((id, target, after) => moveColumn(s.treeDoc, db.id, id, beforeOf(tableColumns(cols, view).map((c) => c.id), target, after)));
+  const cols_ = useReorder((id, target, after) => moveInView(s.treeDoc, db.id, view, cols, id, target, after));
   const overCol = cols_.over;
   const scroller = useRef<HTMLDivElement>(null);
   const [overRow, setOverRow] = useState<{ id: string; after: boolean } | null>(null);
@@ -552,7 +561,7 @@ export function DatabaseTable({ s, db, bare, host }: { s: Session; db: Note; bar
                     {r.note.icon && <span class="db-ic"><PageIcon n={r.note} size={14} /></span>}
                     <input class="cell-in" value={r.note.title} placeholder="Untitled" aria-label="Row name" autoFocus={focus === r.note.id}
                       onInput={(e) => setNote(s.treeDoc, r.note.id, { title: e.currentTarget.value.replace(/\n/g, ' '), updated: Date.now() })} />
-                    <a class="row-open" href={notePath(r.note.id)} draggable={false} onClick={(e) => { e.preventDefault(); navigate(notePath(r.note.id)); }}>Open</a>
+                    <a class="row-open" aria-label={`Open ${title(r.note)}`} href={notePath(r.note.id)} draggable={false} onClick={(e) => { e.preventDefault(); navigate(notePath(r.note.id)); }}><span>Open</span><Chev size={14} /></a>
                   </div>
                 </td>
                 {visible.map((c) => <td key={c.id}><Cell s={s} db={db.id} col={c} row={r} /></td>)}
@@ -577,27 +586,42 @@ export function DatabaseTable({ s, db, bare, host }: { s: Session; db: Note; bar
   );
 }
 
-/** A row's values, listed above its text on its own page. */
+/** A row's values, listed above its text on its own page: dragged into another order by their names, those hidden shown
+ *  once the list is expanded (on this device, folds.ts). */
 export function RowProps({ s, row }: { s: Session; row: Note }) {
   const db = s.read.notes.get(row.parent);
+  const box = useRef<HTMLDivElement>(null);
+  const [, redraw] = useState(0);
+  const order = useReorder((id, target, after) => { if (db) moveProperty(s.treeDoc, db.id, id, target, after); }, true);
   if (!db) return null;
   const cols = columnsOf(s.treeDoc, db.id);
+  const { shown, hidden } = propertiesOf(s.treeDoc, db.id, cols);
   const r = rowOf(s, db.id, cols, row.id) ?? { note: row, values: new Map<string, Value>() };
+  const open = isFolded(propsKey(row.id));
+  const prop = (c: Column) => {
+    const grab = (e: PointerEvent) => { const el = e.currentTarget as HTMLElement; order.grab(e, c.id, el.closest<HTMLElement>('.prop')!, box.current!.closest<HTMLElement>('.wb-live, .main')); };
+    const over = order.over?.id === c.id && order.moving !== c.id ? (order.over.after ? ' drop-after' : ' drop-before') : '';
+    return (
+      <div class={`prop${over}${order.moving === c.id ? ' moving' : ''}`} key={c.id} data-slot={c.id} data-name={colName(c)}>
+        <dt>
+          <span class="prop-grip" title="Drag to put it in another place" aria-hidden="true" onPointerDown={grab}><Grip size={12} /></span>
+          <button type="button" class="prop-name" title={`${colName(c)} · ${TYPE_LABEL[c.type]}`} aria-label={`${colName(c)} (${TYPE_LABEL[c.type]}): rename, change type, hide, more`} onPointerDown={grab}
+            onClick={(e) => { const at = e.currentTarget; openPopover((close) => <PropMenu db={db.id} colId={c.id} rowId={row.id} at={at} close={close} />, at); }}>
+            <span class="prop-ic"><ColIcon col={c} /></span><span class="ell">{colName(c)}</span>
+          </button>
+        </dt>
+        <dd><Cell s={s} db={db.id} col={c} row={r} full /></dd>
+      </div>
+    );
+  };
   return (
-    <div class="props">
-      <dl>
-        {cols.map((c) => (
-          <div class="prop" key={c.id}>
-            <dt>
-              <button type="button" class="prop-name" title={`${colName(c)} · ${TYPE_LABEL[c.type]}`} aria-label={`${colName(c)} (${TYPE_LABEL[c.type]}): rename, change type, more`}
-                onClick={(e) => { const at = e.currentTarget; openPopover((close) => <PropMenu db={db.id} colId={c.id} rowId={row.id} at={at} close={close} />, at, true); }}>
-                <span class="prop-ic"><ColIcon col={c} /></span><span class="ell">{colName(c)}</span>
-              </button>
-            </dt>
-            <dd><Cell s={s} db={db.id} col={c} row={r} full /></dd>
-          </div>
-        ))}
-      </dl>
+    <div class="props" ref={box} data-slots>
+      <dl>{shown.map(prop)}</dl>
+      {hidden.length > 0 && <button type="button" class="prop-add prop-fold" aria-expanded={open} onClick={() => { setFolded(propsKey(row.id), !open); redraw((n) => n + 1); }}>
+        <span class={`twisty${open ? ' open' : ''}`}><Chev size={12} /></span>
+        <span>{open ? 'Hide' : hidden.length} {open ? hidden.length : 'more'} {hidden.length === 1 ? 'property' : 'properties'}</span>
+      </button>}
+      {open && hidden.length > 0 && <dl>{hidden.map(prop)}</dl>}
       <button type="button" class="prop-add" onClick={(e) => addColumnMenu(s, db.id, e.currentTarget)}><Plus size={14} /><span>Add a property</span></button>
     </div>
   );

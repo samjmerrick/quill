@@ -13,7 +13,21 @@ const OLD_LINK = 'This link has been used, replaced or has expired. Ask for a ne
 
 // What a handler returns: a page, { status, html, headers }, or one of these.
 const redirect = (location) => ({ status: 303, location });
-const json = (status, body) => ({ status, json: body });
+const json = (status, body, headers) => ({ status, json: body, headers });
+/** The app asks for data (browser.js, `account`), and shows it itself. A browser opening a page never asks for JSON. */
+const wantsJson = (e) => /\bapplication\/json\b/.test(e.request.header.get('Accept'));
+/** The account screens as data: what pages() would show, by the same names. A screen that only asks something isn't there. */
+const DATA = {
+  account: ({ who }) => json(200, who),
+  changePassword: (_, options) => (options ? DATA.refused(options) : null),
+  people: ({ people: list }) => json(200, { people: list }),
+  addPerson: (_, options) => (options ? DATA.refused(options) : null),
+  person: ({ person, mayChange, mayRemove }) => json(200, { ...person, mayChange, mayRemove }),
+  confirmRemove: () => null,
+  confirmOwnRole: () => json(409, { message: 'You could no longer manage people. Send sure=yes to do it.' }),
+  link: ({ account: { id, email }, url, until }) => json(200, { id, email, url, until }),
+  refused: ({ status, error, field, extra }) => json(status, { message: error, ...(field ? { field } : {}) }, extra),
+};
 
 /** Only paths on this site: anything else would let a link send people elsewhere after signing in. */
 function localPath(value) {
@@ -105,6 +119,11 @@ function me(e) {
 /** The signed-in person, or where to go to become one. `next` must be an address that can simply be opened. */
 function signedIn(e, form, next) {
   const user = identify(e, { renew: !form });
+  if (wantsJson(e)) {
+    // A page says whose it is, in case someone else has signed in since, in another tab.
+    const whose = e.request.header.get('X-Session-Person');
+    if (!user || (whose && whose !== user.id)) return { toSignIn: json(401, { message: 'Sign in first.' }) };
+  }
   return user ? { user, who: accountOf(user) } : { toSignIn: redirect(signInPath(next)) };
 }
 
@@ -112,22 +131,26 @@ const notInDemo = () => { if (settings().demo) throw new Problem('Accounts can�
 const DONE = { password: 'Password changed. You are signed out everywhere else.', removed: 'Removed.' };
 
 function account(e, path, form) {
+  const asData = wantsJson(e);
+  // An app that shows these itself has no pages here to open.
+  if (!asData && settings().accountPage === 'app') return form ? null : redirect(settings().home);
   const { user, who, toSignIn } = signedIn(e, form, form ? '/auth/account' : `/auth${path}`);
   if (toSignIn) return toSignIn;
+  const show = asData ? DATA : pages();
   const note = DONE[e.request.url.query().get('done')] ?? '';
   try {
     if (form) notInDemo();
     if (path === '/account') {
       const rows = settings().accountRows;
-      return form ? null : pages().account({ who, people: isOwner(who) ? people.count($app) : undefined, rows: rows ? rows({ user, who }) : [] }, { note });
+      return form ? null : show.account({ who, people: isOwner(who) ? people.count($app) : undefined, rows: rows ? rows({ user, who }) : [] }, { note });
     }
-    if (path === '/account/password') return form ? retry(() => changePassword(e, user, form), (options) => pages().changePassword({ who }, options)) : pages().changePassword({ who });
+    if (path === '/account/password') return form ? retry(() => changePassword(e, user, form), (options) => show.changePassword({ who }, options)) : show.changePassword({ who });
     if (path !== '/people' && !path.startsWith('/people/')) return null;
     if (!isOwner(who)) throw new Problem(`Only the ${settings().roles[0]} can do that.`, { status: 403 });
-    return managePeople(path, who, form, { note });
+    return managePeople(path, who, form, { note }, show);
   } catch (err) {
     if (!err?.problem) throw err;
-    return pages().refused(failure(err), isOwner(who) && path.startsWith('/people/'));
+    return show.refused(failure(err), isOwner(who) && path.startsWith('/people/'));
   }
 }
 
@@ -143,16 +166,16 @@ function changePassword(e, user, form) {
 }
 
 /** The screens for managing people. `who` is an owner. */
-function managePeople(path, who, form, options) {
+function managePeople(path, who, form, options, show) {
   const { roles } = settings();
-  if (path === '/people') return form ? null : pages().people({ people: people.list($app) }, options);
+  if (path === '/people') return form ? null : show.people({ people: people.list($app) }, options);
   if (path === '/people/add') {
-    if (!form) return pages().addPerson();
+    if (!form) return show.addPerson({});
     const [email, name, role] = ['person-email', 'person-name', 'role'].map((field) => form(field));
     return retry(() => {
       const added = people.add($app, { email, name, role });
-      return pages().link({ account: accountOf(added), added: true, ...people.passwordLink($app, added) });
-    }, (failed) => pages().addPerson({ emailValue: email.slice(0, 254), name: name.slice(0, 100), role }, { ...failed, field: failed.field === 'email' ? 'person-email' : failed.field }));
+      return show.link({ account: accountOf(added), added: true, ...people.passwordLink($app, added) });
+    }, (failed) => show.addPerson({ emailValue: email.slice(0, 254), name: name.slice(0, 100), role }, { ...failed, field: failed.field === 'email' ? 'person-email' : failed.field }));
   }
   const [, id, step] = /^\/people\/([a-z0-9]+)(?:\/(role|link|remove))?$/i.exec(path) ?? [];
   if (!id) return null;
@@ -161,18 +184,18 @@ function managePeople(path, who, form, options) {
   const person = accountOf(user), self = person.id === who.id;
   const back = `/auth/people/${person.id}`;
   const mayChange = !self || people.owners($app) > 1;
-  if (!step) return form ? null : pages().person({ person, mayChange, mayRemove: !self }, options);
+  if (!step) return form ? null : show.person({ person, mayChange, mayRemove: !self }, options);
   if (step === 'remove') {
     if (self) throw new Problem('You can’t remove yourself.');
-    if (!form) return pages().confirmRemove(person);
+    if (!form) return show.confirmRemove(person);
     people.remove($app, user);
     return redirect('/auth/people?done=removed');
   }
   if (!form) return redirect(back); // a link is shown only once
-  if (step === 'link') return pages().link({ account: person, ...people.passwordLink($app, user) });
+  if (step === 'link') return show.link({ account: person, ...people.passwordLink($app, user) });
   // Giving up managing people can't be undone by the same person, so a slip of the finger shouldn't do it.
   const role = form('role');
-  if (self && mayChange && roles.includes(role) && role !== person.role && form('sure') !== 'yes') return pages().confirmOwnRole(person, role);
+  if (self && mayChange && roles.includes(role) && role !== person.role && form('sure') !== 'yes') return show.confirmOwnRole(person, role);
   people.setRole($app, user, role);
   return redirect(self && role !== person.role ? '/auth/account' : back);
 }
@@ -232,10 +255,11 @@ function answer(e) {
 function respond(e, work) {
   let out;
   try {
-    out = work() ?? pages().message('Not found', 'There is nothing here.', { status: 404 });
+    out = work() ?? (wantsJson(e) ? json(404, { message: 'There is nothing here.' }) : pages().message('Not found', 'There is nothing here.', { status: 404 }));
+    if (out.location && wantsJson(e)) out = e.request.method === 'POST' ? json(200, {}) : json(404, { message: 'There is nothing here.' }); // done: where to go next is the app's business
   } catch (err) {
     if (!err?.problem) throw err;
-    out = pages().message('That didn’t work', err.message, { status: err.status, extra: err.headers });
+    out = wantsJson(e) ? DATA.refused(failure(err)) : pages().message('That didn’t work', err.message, { status: err.status, extra: err.headers });
   }
   const headers = e.response.header();
   headers.set('Cache-Control', 'no-store, no-transform');
@@ -246,13 +270,13 @@ function respond(e, work) {
 const handle = (e) => respond(e, () => answer(e));
 
 /**
- * A screen of the app's own among the account screens. `work` gets { user, who, form, ui } and returns ui.screen(...),
- * redirect(path), or nothing for "not found". See README.md.
+ * A screen of the app's own among the account screens. `work` gets { user, who, form, ui, asData } and returns ui.screen(...),
+ * redirect(path), json(status, body) when `asData` (the app asked for data), or nothing for "not found". See README.md.
  */
 const accountScreen = (e, work) => respond(e, () => {
   const form = formOf(e);
   const { user, who, toSignIn } = signedIn(e, form, form ? '/auth/account' : e.request.url.path);
-  return toSignIn ?? work({ user, who, form, ui: pages().ui });
+  return toSignIn ?? work({ user, who, form, ui: pages().ui, asData: wantsJson(e) });
 });
 
-module.exports = { handle, accountScreen, redirect, Problem };
+module.exports = { handle, accountScreen, redirect, json, Problem };
