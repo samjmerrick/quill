@@ -52,7 +52,8 @@ notes inside it; a note's text links to pages and databases by id (`src/lib/bloc
 - **An entry template** is a row marked `template: true`, and the database's `tpl` names the default one. A row made
   from it gets copies of its value keys and of its text's blocks, so the two are edited apart.
 - **Saved views** are flat keys too (`w:<view>`, in `src/lib/views.ts`), which also hold a view's layout, board column,
-  calendar date column, card fields, and a table's hidden columns and column order. Its any/all choice and filter groups are keys of their own, written only when
+  calendar date column, card fields, a table's hidden columns and column order, and what a board or gallery hides (by the
+  column it's grouped by, so grouping by another and back keeps it). Its any/all choice and filter groups are keys of their own, written only when
   used, so views saved before those existed read the same. The board and gallery are `src/ui/board.tsx`. Which view is
   open is remembered on each device.
 

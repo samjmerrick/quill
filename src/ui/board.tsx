@@ -6,7 +6,7 @@ import { OptChip, OptChips } from './option-chip';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { moveOption, setValue, show, TYPE_LABEL, type Column, type Row } from '../lib/databases';
 import { beforeOf, useReorder } from './reorder';
-import { cardFields, boardColumn, lanes, moveCard, type Group, type View } from '../lib/views';
+import { cardFields, boardColumn, hideGroups, isOff, lanes, moveCard, shownGroups, viewIn, viewsOf, type Group, type View } from '../lib/views';
 import { navigate, notePath } from '../lib/router';
 import { title, type Note } from '../lib/notes';
 import { newRow } from './actions';
@@ -14,7 +14,8 @@ import type { Session } from '../lib/session';
 import { trashNote } from './actions';
 import { Dots, Plus, Trash } from './icons';
 import { HBar } from './hbar';
-import { openMenu } from './overlay';
+import { EyeOff } from './page-glyphs';
+import { openMenu, toast } from './overlay';
 import { PageIcon } from './page-icon';
 
 const colName = (c: Column) => c.name || TYPE_LABEL[c.type];
@@ -143,6 +144,18 @@ export function useDrag(onDrop: (row: Row, lane: string) => void) {
   return { drag, grab };
 }
 
+/** The ⋯ of a board column's or a gallery group's heading. */
+function GroupMore({ s, db, view, col, group }: { s: Session; db: string; view: View; col: string; group: Group }) {
+  const hide = () => {
+    hideGroups(s.treeDoc, db, view, col, [group.key], true);
+    toast(`Hid “${group.label}” in this view`, { label: 'Undo', run: () => hideGroups(s.treeDoc, db, viewIn(viewsOf(s.treeDoc, db), view.id), col, [group.key], false) });
+  };
+  return (
+    <button type="button" class="icon-btn lane-more" aria-label={`More for ${group.label}`}
+      onClick={(e) => openMenu([{ label: 'Hide in this view', icon: <EyeOff />, run: hide }], e.currentTarget)}><Dots size={14} /></button>
+  );
+}
+
 export function Board({ s, db, view, cols, rows }: { s: Session; db: Note; view: View; cols: Column[]; rows: Row[] }) {
   const by = boardColumn(cols, view);
   const { drag, grab } = useDrag((row, lane) => { if (by && (row.values.get(by.id) ?? '') !== lane) moveCard(s.treeDoc, row.note.id, by, lane); });
@@ -151,7 +164,11 @@ export function Board({ s, db, view, cols, rows }: { s: Session; db: Note; view:
   const boardEl = useRef<HTMLDivElement>(null);
   if (!by) return <p class="muted board-none">A board needs a choice column. Add one to the table, then choose it here.</p>;
   const fields = cardFields(cols, view, by.id);
-  const cards = lanes(rows, by, view, cols);
+  const cards = shownGroups(lanes(rows, by, view, cols), by.id, view);
+  const move = (row: string, to: string, name: string) => {
+    moveCard(s.treeDoc, row, by, to);
+    if (isOff(view, by.id, to)) toast(`Moved to “${name}”, which is hidden in this view`);
+  };
   return (
     <>
     <div class="board" role="group" aria-label={`${title(db)} by ${colName(by)}`} ref={boardEl}>
@@ -159,38 +176,41 @@ export function Board({ s, db, view, cols, rows }: { s: Session; db: Note; view:
         <section class={`lane${drag?.over === l.key ? ' over' : ''}${order.over?.id === l.key ? (order.over.after ? ' drop-after' : ' drop-before') : ''}${order.moving === l.key ? ' moving' : ''}`}
           data-lane={l.key} data-slot={l.key || undefined} key={l.key} aria-label={l.label}>
           <h3 class={`lane-h${l.key ? ' grabbable' : ''}`} title={l.key ? 'Drag to move the column' : undefined}
-            onPointerDown={(e) => { if (l.key) order.grab(e, l.key, e.currentTarget.parentElement as HTMLElement, boardEl.current); }}>{l.key ? <OptChip col={by} id={l.key} /> : <span class="ell">{l.label}</span>}<span class="muted">{l.rows.length}</span></h3>
+            onPointerDown={(e) => { if (l.key) order.grab(e, l.key, e.currentTarget.parentElement as HTMLElement, boardEl.current); }}>{l.key ? <OptChip col={by} id={l.key} /> : <span class="ell">{l.label}</span>}<span class="muted">{l.rows.length}</span><GroupMore s={s} db={db.id} view={view} col={by.id} group={l} /></h3>
           <div class="lane-cards">
             {l.rows.map((r) => (
               <Card key={r.note.id} row={r} fields={fields} grab={grab} dragging={drag?.row === r.note.id}
-                menu={(at) => rowMenu(s, r.note, by.options.map((o) => o.id).concat('').filter((k) => k !== l.key).map((k) => ({
-                  label: `Move to ${k ? by.options.find((o) => o.id === k)!.name || 'Untitled' : 'No value'}`, run: () => moveCard(s.treeDoc, r.note.id, by, k),
-                })), at)} />
+                menu={(at) => rowMenu(s, r.note, by.options.map((o) => o.id).concat('').filter((k) => k !== l.key).map((k) => {
+                  const name = k ? by.options.find((o) => o.id === k)!.name || 'Untitled' : 'No value';
+                  return { label: `Move to ${name}`, run: () => move(r.note.id, k, name) };
+                }), at)} />
             ))}
           </div>
           <button type="button" class="db-new lane-new" onClick={() => { const id = newRow(s, db.id); if (l.key) setValue(s.treeDoc, id, by, l.key); navigate(notePath(id)); }}><Plus size={14} /><span>New</span></button>
         </section>
       ))}
     </div>
+    {!cards.length && <p class="muted board-none">Every column is hidden in this view.</p>}
     <HBar of={boardEl} />
     </>
   );
 }
 
-export function Gallery({ s, db, view, cols, groups }: { s: Session; db: Note; view: View; cols: Column[]; groups: Group[] }) {
+export function Gallery({ s, db, view, cols, groups: all }: { s: Session; db: Note; view: View; cols: Column[]; groups: Group[] }) {
   const fields = cardFields(cols, view);
   const by = cols.find((c) => c.id === view.group);
+  const groups = by ? shownGroups(all, by.id, view) : all;
   return (
     <>
       {groups.map((g) => (
         <section key={g.key} aria-label={g.label || undefined}>
-          {g.label && <h3 class="list-grp gallery-grp">{g.key && (by?.type === 'choice' || by?.type === 'multi') ? <OptChip col={by} id={g.key} /> : <span>{g.label}</span>}<span class="muted"> {g.rows.length}</span></h3>}
+          {g.label && <h3 class="list-grp gallery-grp">{g.key && (by?.type === 'choice' || by?.type === 'multi') ? <OptChip col={by} id={g.key} /> : <span>{g.label}</span>}<span class="muted"> {g.rows.length}</span>{by && <GroupMore s={s} db={db.id} view={view} col={by.id} group={g} />}</h3>}
           <div class="gallery" role="list" aria-label={g.label || title(db)}>
             {g.rows.map((r) => <Card key={r.note.id} row={r} fields={fields} menu={(at) => rowMenu(s, r.note, [], at)} />)}
           </div>
         </section>
       ))}
-      {!groups.some((g) => g.rows.length) && <p class="muted board-none">No rows to show.</p>}
+      {!groups.some((g) => g.rows.length) && <p class="muted board-none">{all.some((g) => g.rows.length) ? 'Every group is hidden in this view.' : 'No rows to show.'}</p>}
     </>
   );
 }
