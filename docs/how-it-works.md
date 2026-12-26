@@ -124,6 +124,13 @@ records, changed under the collection rules. Accounts aren't: `src/lib/account.t
 signed in since in another tab. None of it is kept on the device, so it needs a connection. A new password also ends the
 live connection's sign-in, so the app subscribes again after one (`Spaces.signedInAgain`).
 
+## Recents
+
+The pages a person opened last are a document of their own, `recents` (`src/lib/recents.ts`), always among their private
+notes: it holds a map for each home, of a note's id to when it was opened. So they follow the person between devices and
+merge like everything else, and others in a workspace can't read what someone opened there. Which sections of the sidebar
+are closed is kept in each device's `localStorage`.
+
 ## Icons, favourites, mentions and copies
 
 Page icons and favourites are flat keys on a note's entry in the tree (`icon`, and `fav`, a number the favourites are

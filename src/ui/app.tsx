@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { goToSignIn, onRefused, signedInAs, who } from '../lib/pb';
 import { byRecent, children, inTrash } from '../lib/notes';
 import { navigate, notePath, parse, usePath } from '../lib/router';
+import { noteOpened, RECENTS } from '../lib/recents';
 import { SessionCtx, useSession } from '../lib/session';
 import { Spaces, SpacesCtx, useSpaces } from '../lib/spaces';
 import { useShortcuts } from './keys';
@@ -114,7 +115,9 @@ function Shell() {
   });
   const showing = route.name === 'note' && t.notes.has(route.id) ? route.id : '';
   useEffect(() => {
-    if (showing && s === spaces.session) { try { localStorage.setItem(lastKey(spaces.shown), showing); } catch { /* private mode */ } }
+    if (!showing || s !== spaces.session) return;
+    try { localStorage.setItem(lastKey(spaces.shown), showing); } catch { /* private mode */ }
+    noteOpened(spaces.get('')!.sync.doc(RECENTS), spaces.shown, showing); // among the private notes, also a workspace's
   }, [showing]);
   useEffect(() => setDrawer(false), [path, wide]);
 

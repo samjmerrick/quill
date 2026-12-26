@@ -7,6 +7,7 @@ import { copiedWith, copyTo } from './pages';
 import { Files, openFileStore, usedBy, usedFiles } from './files';
 import { descendants, newId, noteText, purgeNote, readTree, setNote, TREE, type Tree } from './notes';
 import { pb } from './pb';
+import { RECENTS } from './recents';
 import { describe } from './readable';
 import { openStore } from './store';
 import { Sync } from './sync';
@@ -98,6 +99,7 @@ export class Session {
     }));
     this.stops.push(sync.onDoc((key, local) => {
       if (key === TREE) { this.tree = null; return; }
+      if (key === RECENTS) return;
       this.texts.delete(key);
       if (!local) return;
       const now = Date.now();

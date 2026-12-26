@@ -300,7 +300,14 @@ body.reordering, body.reordering * { user-select: none; -webkit-user-select: non
 .twisty { width: 16px; height: 20px; display: grid; place-items: center; color: var(--fg-3); flex: none; }
 .twisty svg { transition: transform .12s var(--ease); }
 .twisty.open svg { transform: rotate(90deg); }
-.tree { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -10px; padding: 0 10px 12px; }
+/* favourites, recents and the tree scroll together; each closes from its heading, whose arrow shows on hover while open */
+.side-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; margin: 0 -10px; padding: 0 10px 12px; }
+.side-sec { display: flex; align-items: center; gap: 4px; flex: none; width: 100%; min-height: 28px; margin-top: 10px; padding: 0 8px; border-radius: 6px; font-size: 11px; letter-spacing: .02em; color: var(--fg-3); text-align: left; }
+.side-sec svg { opacity: 0; transform: rotate(90deg); transition: transform .12s var(--ease); }
+.side-sec.shut svg { transform: none; }
+.side-sec.shut svg, .side-sec:focus-visible svg, .narrow .side-sec svg { opacity: 1; }
+@media (hover: hover) { .side-sec:hover { background: var(--hover); color: var(--fg-2); } .side-sec:hover svg { opacity: 1; } }
+.tree { display: flex; flex-direction: column; gap: 1px; }
 .tree-in { margin-left: 10px; padding-left: 6px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
 .logo { flex: none; color: var(--fg); }
 kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: none; color: var(--fg-3); min-width: 0; padding: 0; }
@@ -388,7 +395,8 @@ kbd { font: 500 10.5px ui-monospace, Menlo, monospace; border: 0; background: no
   animation: drawer-in .18s var(--ease);
 }
 @keyframes drawer-in { from { transform: translateX(-24px); opacity: 0; } }
-.drawer .tree { flex: 1; }
+.drawer .side-scroll { min-height: 160px; } /* on a phone on its side the whole drawer scrolls */
+.narrow .side-sec { min-height: 40px; margin-top: 4px; font-size: 13px; }
 .narrow .side-it { min-height: 40px; font-size: 15px; }
 .narrow .side-it kbd { display: none; }
 .narrow .side-add { display: none; }
@@ -944,7 +952,7 @@ button.col-ic { height: 22px; width: 20px; margin-left: 0; border-radius: 4px; }
 
 /* favourites: above the tree, dragged into order */
 .favs { display: flex; flex-direction: column; gap: 1px; border-radius: 6px; flex: none; }
-.fav-list { display: flex; flex-direction: column; gap: 1px; max-height: 40vh; overflow-y: auto; }
+.fav-list { display: flex; flex-direction: column; gap: 1px; }
 .side-it.fav { padding: 0 8px 0 18px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .fav-link { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 28px; }
 .side-it.fav.dragging { opacity: .45; }
