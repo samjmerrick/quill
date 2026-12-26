@@ -2,7 +2,7 @@
 // tested with the sync (sync.pb.test.ts), and agents in agents.pb.test.ts.
 import { EventSource } from 'eventsource';
 import type PocketBase from 'pocketbase';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { FORMAT } from '../src/lib/sync';
 import { createWorkspace, invitationLink, invite, readMembers, readWorkspaces, removeMember } from '../src/lib/workspaces';
 import { account, asAdmin, cookieFor, cookieIn, jar, PASSWORD, person, post, QUILL, signedIn } from './quill';
@@ -145,6 +145,9 @@ describe('someone else’s notes', () => {
 });
 
 describe('accounts, from the Settings window', () => {
+  // Quill answers 100 requests to /auth/ in 10 seconds, and the tests before these use most of them on a fast computer.
+  beforeAll(() => new Promise((r) => setTimeout(r, 10_500)));
+
   it('are looked after by an owner of this Quill, and nobody else', async () => {
     const [email, other, boss] = [await person(), await person(), await person('boss')], pb = await asAdmin();
     const idOf = async (e: string) => (await pb.collection('users').getFirstListItem(`email = "${e}"`)).id;
