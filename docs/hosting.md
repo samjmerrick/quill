@@ -84,11 +84,13 @@ Any other proxy or tunnel works too, if it:
 
 ## People
 
-Sign-up is closed. Whoever enters the setup code is the owner, and adds others under **Account… › People** in the
-workspace menu: each person gets a link to choose a password with, which the owner passes on (Quill sends no email).
-Anyone can also bring someone in to [a workspace of theirs](guide.md#workspaces).
+Sign-up is closed. Whoever enters the setup code is the owner, and brings others in by inviting them to
+[a workspace](guide.md#workspaces): someone new gets a link to choose a password with, which the owner passes on (Quill
+sends no email). Anyone else can do the same for a workspace of theirs.
 
-On the server:
+In **Settings…**, in the workspace menu, the owner can click someone in a workspace to make them a new password link, let
+them manage accounts too, or delete their account. It shows only people in a workspace the owner is in. For anyone else,
+or to add someone without a workspace, use the server:
 
 ```sh
 docker compose exec quill quill people list

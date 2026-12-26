@@ -6,12 +6,12 @@ import PocketBase from 'pocketbase';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
-  addColumn, addOption, addRelation, addTemplate, changeType, columnsOf, defaultTemplate, moveColumn, newEntry, placeRow, rowsOf, setDefaultTemplate, setOption, setValue, show, templatesOf, toggleLink, toggleOption,
+  addColumn, addOption, addRelation, addTemplate, changeType, columnsOf, defaultTemplate, hideProperty, moveColumn, moveProperty, newEntry, propertiesOf, placeRow, rowsOf, setDefaultTemplate, setOption, setValue, show, templatesOf, toggleLink, toggleOption,
 } from '../src/lib/databases';
 import { appendLink, children, copyText, CONTENT, createNote, notesOf, noteText, purgeNote, readTree, search, setNote, TREE } from '../src/lib/notes';
 import { backlinks, refsOf } from '../src/lib/backlinks';
 import { addFavourite, duplicate, favourites, moveFavourite, removeFavourite, setIcon } from '../src/lib/pages';
-import { addView, calendarColumn, lanes, moveCard, moveToDay, NAME, placeByDay, saveView, viewIn, viewsOf } from '../src/lib/views';
+import { addView, calendarColumn, hideGroups, lanes, moveCard, moveToDay, NAME, placeByDay, saveView, viewIn, viewsOf } from '../src/lib/views';
 import { openStore } from '../src/lib/store';
 import { Files, openFileStore, usedBy, usedFiles, usedInText } from '../src/lib/files';
 import { FORMAT, Sync, type SyncOptions } from '../src/lib/sync';
@@ -305,6 +305,7 @@ describe('sync', () => {
     // A board view made offline, and a card dragged there; meanwhile another card is dragged on a.
     const viewId = addView(tree(off), db, 'Board');
     saveView(tree(off), db, { ...viewIn(viewsOf(tree(off), db), viewId), kind: 'board', by: status, fields: [status] });
+    hideGroups(tree(off), db, viewIn(viewsOf(tree(off), db), viewId), status, [''], true); // and No value hidden in it
     moveCard(tree(off), one, ocol, doing);
     await off.sync.saveNow();
     moveCard(tree(a), two, col(), done);
@@ -320,7 +321,7 @@ describe('sync', () => {
         const l = lanes(rowsOf(readTree(t), t, db, [c]), c, viewIn(viewsOf(t, db), viewId), [c]);
         return l.find((x) => x.key === doing)?.rows.length === 1 && l.find((x) => x.key === done)?.rows.length === 1;
       }, 5000);
-      expect(viewIn(viewsOf(t, db), viewId)).toMatchObject({ kind: 'board', by: status, fields: [status] });
+      expect(viewIn(viewsOf(t, db), viewId)).toMatchObject({ kind: 'board', by: status, fields: [status], off: { [status]: [''] } });
       const c = columnsOf(t, db)[0];
       expect(lanes(rowsOf(readTree(t), t, db, [c]), c, viewIn(viewsOf(t, db), viewId), [c]).map((l) => [l.label, l.rows.map((r) => r.note.title)]))
         .toEqual([['To do', []], ['Doing', ['One']], ['Done', ['Two']], ['No value', []]]);
@@ -440,9 +441,11 @@ describe('sync', () => {
     setValue(tree(off), rows[0], col(off, pages), 412);
     placeRow(tree(off), db, rows[2], rows[0], false); // Ulysses first
     setIcon(tree(off), rows[0], 'i:book:violet');
+    moveProperty(tree(off), db, genre, status, false); // on the rows' pages: Genre first
     await off.sync.saveNow();
     setOption(tree(a), db, status, done, { c: 'green', name: 'Finished' });
     moveColumn(tree(a), db, pages, status); // Pages first
+    hideProperty(tree(a), db, pages, true);
     setValue(tree(a), rows[0], col(a, genre), 'Sci-fi');
     changeType(tree(a), db, genre, 'choice');
     await until('a sent', () => !a.sync.unsent);
@@ -459,6 +462,7 @@ describe('sync', () => {
         const opt = cols.find((c) => c.id === status)?.options[0];
         return opt?.name === 'Finished' && opt.colour === 'green'
           && cols.map((c) => c.id).join() === [pages, status, genre].join()
+          && propertiesOf(tree(d), db).shown.map((c) => c.id).join() === [genre, status].join() && propertiesOf(tree(d), db).hidden[0]?.id === pages
           && rs.map((r) => r.note.title).join() === 'Ulysses,Dune,Emma'
           && g?.type === 'choice' && show(g, rs.find((r) => r.note.id === rows[0])?.values.get(genre)) === 'Sci-fi'
           // Typed offline into what was still text: kept, though it isn't an option until the column is changed again.

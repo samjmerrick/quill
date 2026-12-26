@@ -24,6 +24,11 @@ export async function person(name = 'p') {
 
 export const post = (path: string, form: Record<string, string>, headers: Record<string, string> = {}) =>
   fetch(`${QUILL}${path}`, { method: 'POST', redirect: 'manual', headers: { Origin: QUILL, ...headers }, body: new URLSearchParams(form) });
+/** An account screen's data, as the Settings window asks for it (src/lib/account.ts). With `form`, a change. */
+export const account = (path: string, cookie: string, form?: Record<string, string>, headers: Record<string, string> = {}) =>
+  fetch(`${QUILL}/auth${path}`, {
+    method: form ? 'POST' : 'GET', redirect: 'manual', headers: { Accept: 'application/json', Cookie: cookie, ...(form ? { Origin: QUILL } : {}), ...headers }, ...(form ? { body: new URLSearchParams(form) } : {}),
+  });
 /** The sign-in a response set, as `name=value`, or ''. */
 export const cookieIn = (res: Response) => res.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => c.startsWith('quill_session=') && !c.endsWith('=')) ?? '';
 

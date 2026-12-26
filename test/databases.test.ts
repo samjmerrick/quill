@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
-  addColumn, addOption, changeType, columnsOf, describeRow, duplicateColumn, moveColumn, moveOption, setColumnIcon, placeRow, removeColumn, removeOption, renameColumn, rowsOf, setValue, toggleOption, valueOf,
+  addColumn, addOption, changeType, columnsOf, describeRow, duplicateColumn, hideProperty, moveColumn, moveProperty, propertiesOf, moveOption, setColumnIcon, placeRow, removeColumn, removeOption, renameColumn, rowsOf, setValue, toggleOption, valueOf,
 } from '../src/lib/databases';
 import { children, createNote, inTrash, purgeNote, readTree, setNote, trash } from '../src/lib/notes';
 
@@ -281,5 +281,43 @@ describe('changing a column', () => {
     expect(names(tree)).toEqual(['Dune', 'Ulysses', 'Emma', 'Beloved']);
     sync(tree, other);
     expect(names(other)).toEqual(names(tree));
+  });
+});
+
+describe('properties on a row\'s page', () => {
+  const setup = () => {
+    const tree = new Y.Doc();
+    const db = createNote(tree, '', 'Books', 'database');
+    const ids = ['A', 'B', 'C', 'D'].map((n) => addColumn(tree, db, 'text', n));
+    const names = () => { const p = propertiesOf(tree, db); return [p.shown, p.hidden].map((l) => l.map((c) => c.name).join('')); };
+    return { tree, db, ids, names };
+  };
+  it('are put in an order of their own, leaving the columns', () => {
+    const { tree, db, ids: [a, b, c, d], names } = setup();
+    expect(names()).toEqual(['ABCD', '']);
+    moveProperty(tree, db, d, a, false);
+    moveProperty(tree, db, a, c, true);
+    expect(names()).toEqual(['DBCA', '']);
+    for (let i = 0; i < 120; i++) { moveProperty(tree, db, i % 2 ? b : c, d, true); } // until the numbers between run out
+    expect(names()).toEqual(['DBCA', '']);
+    expect(columnsOf(tree, db).map((x) => x.name).join('')).toBe('ABCD');
+    addColumn(tree, db, 'text', 'E');
+    expect(names()).toEqual(['DBCAE', '']);
+  });
+  it('are hidden and shown, also by dropping one beside a hidden or a shown one', () => {
+    const { tree, db, ids: [a, b, c, d], names } = setup();
+    hideProperty(tree, db, b, true);
+    expect(names()).toEqual(['ACD', 'B']);
+    moveProperty(tree, db, d, b, false);
+    expect(names()).toEqual(['AC', 'DB']);
+    moveProperty(tree, db, b, a, false);
+    expect(names()).toEqual(['BAC', 'D']);
+    hideProperty(tree, db, d, false);
+    expect(names()[1]).toBe('');
+    hideProperty(tree, db, c, true);
+    duplicateColumn(tree, db, c);
+    expect(propertiesOf(tree, db).hidden.map((x) => x.name)).toEqual(['C', 'C copy']);
+    removeColumn(tree, db, columnsOf(tree, db).find((x) => x.id === c)!);
+    expect([...tree.getMap<Y.Map<unknown>>('notes').get(db)!.keys()].filter((k) => k.endsWith(c))).toEqual([]);
   });
 });

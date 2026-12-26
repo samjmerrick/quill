@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { addColumn, addOption, columnsOf, rowsOf, setValue, toggleOption } from '../src/lib/databases';
+import { addColumn, addOption, columnsOf, duplicateColumn, propertiesOf, rowsOf, setValue, toggleOption } from '../src/lib/databases';
 import { createNote, readTree } from '../src/lib/notes';
 import {
-  addDays, addMonths, DEFAULT_VIEW, hideColumn, tableColumns, addView, arrange, boardColumn, calendarColumn, cardFields, dayOf, inMonth, isDateColumn, lanes, monthGrid, moveCard, moveToDay, NAME, placeByDay, removeView, saveView, today, viewIn, viewsOf, weekOf, type View,
+  addDays, addMonths, DEFAULT_VIEW, hideColumn, hideGroups, isPlain, moveInView, shownGroups, splitOf, tableColumns, addView, arrange, boardColumn, calendarColumn, cardFields, dayOf, inMonth, isDateColumn, lanes, monthGrid, moveCard, moveToDay, NAME, placeByDay, removeView, saveView, today, viewIn, viewsOf, weekOf, type View,
 } from '../src/lib/views';
 
 const plain: View = { id: 'x', name: 'V', filters: [], any: false, groups: [], sorts: [], group: '', kind: 'table', by: '', fields: null };
@@ -355,6 +355,60 @@ describe('calendars', () => {
   });
 });
 
+describe('hidden board columns and gallery groups', () => {
+  const setup = () => {
+    const tree = new Y.Doc();
+    const db = createNote(tree, '', 'Books', 'database');
+    const status = addColumn(tree, db, 'choice', 'Status');
+    const [todo, done] = ['To read', 'Done'].map((n) => addOption(tree, db, status, n));
+    const row = createNote(tree, db, 'Salt Roads');
+    const cols = () => columnsOf(tree, db);
+    setValue(tree, row, cols()[0], todo);
+    const id = addView(tree, db, 'Shelf');
+    const view = () => viewIn(viewsOf(tree, db), id);
+    const set = (v: Partial<View>) => saveView(tree, db, { ...view(), ...v });
+    const shown = () => { const { by, groups } = splitOf(rowsOf(readTree(tree), tree, db, cols()), cols(), view()); return shownGroups(groups, by!.id, view()).map((g) => g.label); };
+    return { tree, db, status, todo, done, row, cols, view, set, shown };
+  };
+  it('hides them in one view, keeps their rows, and shows them again', () => {
+    const d = setup();
+    d.set({ kind: 'board' });
+    expect(d.shown()).toEqual(['To read', 'Done', 'No value']);
+    hideGroups(d.tree, d.db, d.view(), d.status, [d.todo, ''], true);
+    expect(d.shown()).toEqual(['Done']);
+    expect(isPlain(d.view())).toBe(false);
+    expect(rowsOf(readTree(d.tree), d.tree, d.db, d.cols())[0].values.get(d.status)).toBe(d.todo);
+    const other = addView(d.tree, d.db, 'Copy', d.view());
+    hideGroups(d.tree, d.db, d.view(), d.status, [d.todo], false);
+    expect(d.shown()).toEqual(['To read', 'Done']);
+    expect(viewIn(viewsOf(d.tree, d.db), other).off).toEqual({ [d.status]: [d.todo, ''] }); // a duplicate has its own
+    addOption(d.tree, d.db, d.status, 'Reading'); // one added since is shown
+    expect(d.shown()).toEqual(['To read', 'Done', 'Reading']);
+  });
+  it('leaves out a board’s empty columns until they have a card', () => {
+    const d = setup();
+    d.set({ kind: 'board', noEmpty: true });
+    expect(d.shown()).toEqual(['To read']);
+    setValue(d.tree, d.row, d.cols()[0], d.done);
+    expect(d.shown()).toEqual(['Done']);
+  });
+  it('hides a gallery’s groups, remembered for each column it’s grouped by', () => {
+    const d = setup();
+    const other = addColumn(d.tree, d.db, 'checkbox', 'Lent');
+    d.set({ kind: 'gallery', group: d.status });
+    hideGroups(d.tree, d.db, d.view(), d.status, [d.todo], true);
+    expect(d.shown()).toEqual([]);
+    d.set({ group: other });
+    expect(d.shown()).toEqual(['Not checked']);
+    d.set({ group: d.status });
+    expect(d.shown()).toEqual([]);
+  });
+  it('reads a view saved before there was hiding', () => {
+    const d = setup();
+    expect(d.view()).toMatchObject({ off: {}, noEmpty: false });
+  });
+});
+
 describe('hidden columns', () => {
   it('hides columns in one view only, and shows them again', () => {
     const tree = new Y.Doc();
@@ -367,5 +421,29 @@ describe('hidden columns', () => {
     expect(tableColumns(cols, viewIn(viewsOf(tree, db), other)).map((c) => c.id)).toEqual([a, b]);
     hideColumn(tree, db, viewIn(viewsOf(tree, db), DEFAULT_VIEW), b, false);
     expect(tableColumns(cols, viewIn(viewsOf(tree, db), DEFAULT_VIEW)).map((c) => c.id)).toEqual([a, b]);
+  });
+});
+
+describe('the order of a table view\'s columns', () => {
+  it('is its own: other views and the rows\' pages keep theirs', () => {
+    const tree = new Y.Doc();
+    const db = createNote(tree, '', 'Books', 'database');
+    const [a, b, c] = ['A', 'B', 'C'].map((n) => addColumn(tree, db, 'text', n));
+    const view = (id: string) => viewIn(viewsOf(tree, db), id);
+    hideColumn(tree, db, view(DEFAULT_VIEW), b, true);
+    const other = addView(tree, db, 'Other');
+    const ids = (id: string) => tableColumns(columnsOf(tree, db), view(id)).map((x) => x.id);
+    moveInView(tree, db, view(DEFAULT_VIEW), columnsOf(tree, db), c, a, false);
+    expect(ids(DEFAULT_VIEW)).toEqual([c, a]);
+    expect(ids(other)).toEqual([a, b, c]);
+    expect(propertiesOf(tree, db).shown.map((x) => x.id)).toEqual([a, b, c]);
+    hideColumn(tree, db, view(DEFAULT_VIEW), b, false); // keeps the order, and the place it had in it
+    expect(ids(DEFAULT_VIEW)).toEqual([c, a, b]);
+    const copy = addView(tree, db, 'Copy', view(DEFAULT_VIEW));
+    expect(ids(copy)).toEqual([c, a, b]);
+    const d = addColumn(tree, db, 'text', 'D'); // a new one comes last, a duplicate beside what it copies
+    const c2 = duplicateColumn(tree, db, c);
+    expect(ids(DEFAULT_VIEW)).toEqual([c, c2, a, b, d]);
+    expect(ids(other)).toEqual([a, b, c, c2, d]);
   });
 });

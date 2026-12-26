@@ -169,12 +169,12 @@ try {
   await d.getByRole('button', { name: 'Workspace: Private' }).click();
   await d.getByRole('menuitem', { name: 'New workspace…' }).click();
   await d.getByLabel('Name', { exact: true }).fill('Family');
-  await d.getByRole('button', { name: 'Create' }).click();
+  await d.getByRole('button', { name: 'Create workspace' }).click();
   await d.getByLabel('Email address to invite').fill(friend.email);
   await d.getByRole('button', { name: 'Invite', exact: true }).click();
   await until('the invitation listed', () => d.locator('.people-list li', { hasText: friend.email }).isVisible());
   await shot(d, '4-people');
-  await d.getByRole('button', { name: 'Done' }).click();
+  await d.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click();
   await d.getByRole('button', { name: 'Workspace: Family' }).click();
   await shot(d, '4-switcher');
   await d.getByRole('menuitemcheckbox', { name: 'Private' }).click();

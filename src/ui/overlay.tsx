@@ -8,7 +8,7 @@ export interface Item { label: string; icon?: JSX.Element; run: () => void; dang
 type Layer =
   | { kind: 'menu'; items: Item[]; x: number; y: number }
   | { kind: 'popover'; render: (close: () => void) => JSX.Element; x: number; y: number; id?: number }
-  | { kind: 'dialog'; render: (close: () => void) => JSX.Element };
+  | { kind: 'dialog'; render: (close: () => void) => JSX.Element; cls?: string; label?: string };
 
 let layer: Layer | null = null;
 let opened = 0;
@@ -33,7 +33,8 @@ export function openPopover(render: (close: () => void) => JSX.Element, at: Elem
   layer = { kind: 'popover', render, x: r.left, y: r.bottom + 4, id: ++opened }; // a new one is placed afresh, also when it replaces another
   changed();
 }
-export function openDialog(render: (close: () => void) => JSX.Element) { layer = { kind: 'dialog', render }; changed(); }
+/** `cls` is for one laid out in its own way, and `label` its name. */
+export function openDialog(render: (close: () => void) => JSX.Element, { cls, label }: { cls?: string; label?: string } = {}) { layer = { kind: 'dialog', render, cls, label }; changed(); }
 export function closeLayer() { layer = null; changed(); }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -74,8 +75,8 @@ export function Overlays() {
       {layer?.kind === 'menu' && <Menu items={layer.items} x={layer.x} y={layer.y} />}
       {layer?.kind === 'popover' && <Popover key={layer.id} render={layer.render} x={layer.x} y={layer.y} />}
       {layer?.kind === 'dialog' && (
-        <div class="modal-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
-          <div class="modal" role="dialog" aria-modal="true">{layer.render(closeLayer)}</div>
+        <div class={`modal-layer${layer.cls ? ` ${layer.cls}-layer` : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) closeLayer(); }}>
+          <div class={`modal${layer.cls ? ` ${layer.cls}` : ''}`} role="dialog" aria-modal="true" aria-label={layer.label}>{layer.render(closeLayer)}</div>
         </div>
       )}
       {toastNow && (

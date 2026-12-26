@@ -41,6 +41,8 @@ notes inside it; a note's text links to pages and databases by id (`src/lib/bloc
 
 - **Columns, options and values** are flat keys in the notes' Y.Maps (`src/lib/databases.ts`), so two devices changing
   different cells, columns or options never overwrite each other. Changing the same cell on both keeps the later change.
+- **A row's page** lists the columns in an order of its own (`pn:<column>`, a number) with some hidden (`ph:<column>`),
+  each a key of its own on the database. Whether the hidden ones are being shown is remembered on each device.
 - **A relation** is stored once. The column made first holds the links as `r:<column>:<row>` keys on its own rows, and
   the matching column in the other database reads its values from those keys, so the two sides can't disagree whatever
   devices do at once or offline. Linking from either side writes the same key.
@@ -50,7 +52,8 @@ notes inside it; a note's text links to pages and databases by id (`src/lib/bloc
 - **An entry template** is a row marked `template: true`, and the database's `tpl` names the default one. A row made
   from it gets copies of its value keys and of its text's blocks, so the two are edited apart.
 - **Saved views** are flat keys too (`w:<view>`, in `src/lib/views.ts`), which also hold a view's layout, board column,
-  calendar date column and card fields. Its any/all choice and filter groups are keys of their own, written only when
+  calendar date column, card fields, a table's hidden columns and column order, and what a board or gallery hides (by the
+  column it's grouped by, so grouping by another and back keeps it). Its any/all choice and filter groups are keys of their own, written only when
   used, so views saved before those existed read the same. The board and gallery are `src/ui/board.tsx`. Which view is
   open is remembered on each device.
 
@@ -112,6 +115,14 @@ it, so a link to it is no use to anyone else.
   trash. Links to pages left behind become their titles, since the others can't open them.
 - Someone taken out can't read or send anything from then on. What their device had already kept stays on it, not shown.
 - A workspace's notes don't go when the account of whoever wrote them is deleted.
+
+## Accounts and Settings
+
+The Settings window (`src/ui/settings.tsx`) has the account, its agents and the workspaces in one place. Workspaces are
+records, changed under the collection rules. Accounts aren't: `src/lib/account.ts` asks the sign-in code (`session/`) at
+`/auth/`, which answers with data instead of pages, checks who's asking each time, and refuses if someone else has
+signed in since in another tab. None of it is kept on the device, so it needs a connection. A new password also ends the
+live connection's sign-in, so the app subscribes again after one (`Spaces.signedInAgain`).
 
 ## Icons, favourites, mentions and copies
 

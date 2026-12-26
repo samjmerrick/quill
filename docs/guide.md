@@ -117,7 +117,13 @@ a database moves it to the trash like any note.
 ### Columns
 
 **+** at the end of the header adds a column. Rename it by typing in its header and resize it by dragging the header's
-edge (double-click resets). Its icon opens its menu, to set up a relation, rollup or formula, or remove it.
+edge (double-click resets). Its icon opens its menu, to set up a relation, rollup or formula, or remove it. Drag a
+header to move the column in that view (press and hold on a phone).
+
+On a row's page the columns are its properties. Drag one by its name to move it (press and hold on a phone), or click
+the name to rename it, change its type or **hide** it. Hidden properties are listed when you click *3 more properties*,
+and dragging one in or out of that list hides it or shows it. The order and what's hidden are the same on every row's
+page in the database, and separate from its tables.
 
 - Text, number, date and checkbox.
 - **Choice** and **multiple choice:** cells open a list where options are added and removed.
@@ -139,12 +145,16 @@ The editor shows the result for a row as you type. One that can't be worked out 
 ### Views
 
 Above a table, each saved view is a tab. **+** adds one. Right-click a tab, or click the open one, to rename, duplicate
-or delete it. Each view keeps its own settings, which only change what's shown:
+or delete it. Each view keeps its own settings, and a table its own order of columns, which only
+change what's shown:
 
 - **Filter** keeps rows matching conditions on any field: "Show rows where **all** / **any** of these match", with
   groups of conditions (**Add a group**) that each match all or any of their own.
 - **Sort** orders by one or more columns, ascending or descending, with empty values last.
 - **Group** splits a table, gallery or list by a field.
+- **Hide** a board's columns or a gallery's groups with the ⋯ on their heading, or with the eyes in *Board columns* or
+  *Group*, which also bring them back. Their cards are kept. *Hide empty columns* leaves out a board's columns with no
+  cards. Drag the options of a choice column there to change their order.
 - **Layout** (the last button of the bar) shows it as one of these. *Card fields* picks the columns that cards show.
   - A **table**.
   - A **board:** a column for each option of a choice column (chosen with *Board columns*), plus one for rows with no
@@ -201,18 +211,19 @@ as its cards. A page's text is kept and shows again after **Turn into ▸ Page**
 ## Workspaces
 
 The name at the top of the sidebar says whose notes these are: **Private**, only yours, or a workspace's. Click it to
-switch, make a **New workspace…**, or see the **People in** one.
+switch, make a **New workspace…**, see the **People in** one, or open **Settings…**, which has all your workspaces and
+your account.
 
 - Whoever made a workspace invites others by email address. Quill sends no email: the invitation is waiting in the
-  sidebar when they sign in with that address. Someone without an account needs the link beside their name in
-  **People**.
+  sidebar when they sign in with that address. Someone without an account needs the link beside their name
+  there.
 - Everyone in a workspace can see and edit all its notes. Whoever made it can rename it, take people out, and delete it
   with everything in it.
 - **Move into…** also lists the pages of your other workspaces. That's how a private page is shared, with the pages
   inside it and its files. The original goes to the trash where it was.
 
-**Account…** in the same menu is where you change your password, see connected [agents](agents.md) and sign out. The
-owner of the server also adds [people](hosting.md#people) there.
+**Settings…** is also where you change your password, see connected [agents](agents.md) and sign out. The owner of the
+server can click someone in a workspace there to look after [their account](hosting.md#people).
 
 ## Finding, deleting and taking notes out
 

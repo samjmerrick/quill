@@ -7,6 +7,8 @@
 //                                                                     rest are a relation's, rollup's or formula's settings)
 //                     namew          = the row name column's width
 //                     o:<col>:<opt>  = JSON { name, n, c }              a choice's option (c: its colour, OPTION_COLOURS)
+//                     pn:<col>       = a number                         its place on a row's page, once dragged there (else n)
+//                     ph:<col>       = true                             left out of a row's page until its list is expanded
 //                     tpl            = the entry template new rows start from (none: an empty row)
 //   on a row:         v:<col>        = the value (text, number, 'YYYY-MM-DD', an option id, or true)
 //                     m:<col>:<opt>  = true                             an option picked in a multiple choice column
@@ -351,7 +353,7 @@ const stamp = () => Date.now();
 /** Orders what's added: the time, but always after what this database already has, so things added in the same millisecond keep their order. */
 function nextOrder(m: Entry | undefined) {
   let last = 0;
-  m?.forEach((v, k) => { if (k.startsWith('c:') || k.startsWith('o:')) last = Math.max(last, Number(parse(v)?.n) || 0); });
+  m?.forEach((v, k) => { if (k.startsWith('c:') || k.startsWith('o:')) last = Math.max(last, Number(parse(v)?.n) || 0); else if (k.startsWith('pn:')) last = Math.max(last, Number(v) || 0); });
   return Math.max(stamp(), last + 1);
 }
 const id8 = () => newId().slice(0, 8);
@@ -382,15 +384,12 @@ function patchColumn(tree: Y.Doc, db: string, id: string, patch: Record<string, 
   if (m && cur) m.set(`c:${id}`, JSON.stringify({ ...cur, ...patch }));
 }
 
-/** Puts one of `ids` (in their order) just before `before` ('' for the end), where each is the JSON at `key(id)` on
- *  the database, ordered by its `n`. Only its own number changes, unless the numbers between its neighbours have run
+/** Puts one of `ids` (in their order) just before `before` ('' for the end), where `nOf` reads the number that orders
+ *  each and `set` writes it. Only its own number changes, unless the numbers between its neighbours have run
  *  out, when they're all numbered afresh. */
-function reorder(tree: Y.Doc, db: string, key: (id: string) => string, ids: string[], id: string, before: string) {
-  const m = entry(tree, db);
-  if (!m || !parse(m.get(key(id))) || id === before) return;
+function reorder(tree: Y.Doc, m: Entry, nOf: (id: string) => number, set: (id: string, n: number) => void, ids: string[], id: string, before: string) {
+  if (!ids.includes(id) || id === before) return;
   const list = ids.filter((x) => x !== id);
-  const nOf = (x: string) => Number(parse(m.get(key(x)))?.n) || 0;
-  const set = (x: string, n: number) => { const cur = parse(m.get(key(x))); if (cur) m.set(key(x), JSON.stringify({ ...cur, n })); };
   const i = before ? list.indexOf(before) : -1;
   const at = i < 0 ? list.length : i;
   const prev = at > 0 ? nOf(list[at - 1]) : undefined;
@@ -403,15 +402,58 @@ function reorder(tree: Y.Doc, db: string, key: (id: string) => string, ids: stri
   set(id, place);
 }
 
-/** Puts a column just before `before` ('' for the end). */
+/** `reorder` for what's kept as JSON at `key(id)` on the database, ordered by its `n`. */
+function reorderJson(tree: Y.Doc, db: string, key: (id: string) => string, ids: string[], id: string, before: string) {
+  const m = entry(tree, db);
+  if (!m) return;
+  reorder(tree, m, (x) => Number(parse(m.get(key(x)))?.n) || 0, (x, n) => { const cur = parse(m.get(key(x))); if (cur) m.set(key(x), JSON.stringify({ ...cur, n })); }, ids, id, before);
+}
+
+/** Puts a column just before `before` ('' for the end) in the database's own order: the one a table view starts from
+ *  (views.ts, moveInView) and a row's page too (moveProperty), until things are dragged there. */
 export function moveColumn(tree: Y.Doc, db: string, id: string, before: string) {
-  reorder(tree, db, (c) => `c:${c}`, columnsOf(tree, db).map((c) => c.id), id, before);
+  reorderJson(tree, db, (c) => `c:${c}`, columnsOf(tree, db).map((c) => c.id), id, before);
+}
+
+// A row's page lists the columns as its properties, in an order of their own and some of them hidden, the same on every
+// page of the database. Each place and each hidden mark is its own key, so devices changing different ones keep both.
+
+const placeOnPage = (m: Entry, id: string) => { const p = m.get(`pn:${id}`); return typeof p === 'number' ? p : Number(parse(m.get(`c:${id}`))?.n) || 0; };
+
+/** A database's columns as its rows' pages list them: those always shown, and those shown once the list is expanded. */
+export function propertiesOf(tree: Y.Doc, db: string, cols = columnsOf(tree, db)): { shown: Column[]; hidden: Column[] } {
+  const m = entry(tree, db);
+  if (!m) return { shown: [], hidden: [] };
+  const list = cols.map((c, i) => ({ c, i, n: placeOnPage(m, c.id) })).sort((a, b) => a.n - b.n || a.i - b.i).map((x) => x.c);
+  const hid = (c: Column) => m.get(`ph:${c.id}`) === true;
+  return { shown: list.filter((c) => !hid(c)), hidden: list.filter(hid) };
+}
+
+/** Hides a property on the pages of a database's rows until their list is expanded, or always shows it again. */
+export function hideProperty(tree: Y.Doc, db: string, id: string, hide: boolean) {
+  const m = entry(tree, db);
+  if (!m || (m.get(`ph:${id}`) === true) === hide) return;
+  if (hide) m.set(`ph:${id}`, true); else m.delete(`ph:${id}`);
+}
+
+/** Puts a property just before or after another on the pages of a database's rows, hidden if that one is. */
+export function moveProperty(tree: Y.Doc, db: string, id: string, target: string, after: boolean) {
+  const m = entry(tree, db);
+  const { shown, hidden } = propertiesOf(tree, db);
+  const list = hidden.some((c) => c.id === target) ? hidden : shown;
+  if (!m || id === target || !list.some((c) => c.id === target)) return;
+  const ids = [...shown, ...hidden].map((c) => c.id).sort((a, b) => placeOnPage(m, a) - placeOnPage(m, b));
+  const rest = ids.filter((x) => x !== id);
+  tree.transact(() => {
+    hideProperty(tree, db, id, list === hidden);
+    reorder(tree, m, (x) => placeOnPage(m, x), (x, n) => m.set(`pn:${x}`, n), ids, id, after ? rest[rest.indexOf(target) + 1] ?? '' : target);
+  });
 }
 
 /** Puts an option just before `before` ('' for the end): the order a board's columns and a picker list them in. */
 export function moveOption(tree: Y.Doc, db: string, col: string, opt: string, before: string) {
   const c = columnsOf(tree, db).find((x) => x.id === col);
-  if (c) reorder(tree, db, (o) => `o:${col}:${o}`, c.options.map((o) => o.id), opt, before);
+  if (c) reorderJson(tree, db, (o) => `o:${col}:${o}`, c.options.map((o) => o.id), opt, before);
 }
 
 /** A column's own icon, as a page's icon is written (an emoji, or `i:<name>:<colour>` from Quill's set), '' for its type's. */
@@ -446,6 +488,14 @@ export function duplicateColumn(tree: Y.Doc, db: string, colId: string): string 
     }
     const i = after.findIndex((c) => c.id === colId);
     moveColumn(tree, db, id, after[i + 1]?.id ?? '');
+    // Beside it too where the order is another one: on a row's page, and in views with their own.
+    if ([...m.keys()].some((k) => k.startsWith('pn:'))) moveProperty(tree, db, id, colId, true);
+    hideProperty(tree, db, id, m.get(`ph:${colId}`) === true);
+    for (const [k, v] of [...m.entries()]) {
+      const w = k.startsWith('w:') ? parse(v) : null;
+      const order = Array.isArray(w?.o) ? w.o as unknown[] : [];
+      if (order.includes(colId)) m.set(k, JSON.stringify({ ...w, o: order.flatMap((x) => (x === colId ? [x, id] : [x])) }));
+    }
   });
   return id;
 }
@@ -549,7 +599,7 @@ export function removeColumn(tree: Y.Doc, db: string, col: Column) {
   const m = entry(tree, db);
   if (!m) return;
   tree.transact(() => {
-    m.delete(`c:${col.id}`);
+    for (const k of ['c', 'pn', 'ph']) m.delete(`${k}:${col.id}`);
     for (const o of col.options) m.delete(`o:${col.id}:${o.id}`);
     if (col.type === 'relation' && !col.back && col.target && col.pair) entry(tree, col.target)?.delete(`c:${col.pair}`);
   });

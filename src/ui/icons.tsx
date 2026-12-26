@@ -18,6 +18,8 @@ export const Close = ({ size }: P) => <S size={size} sw={1.6}><path d="M4 4l8 8M
 export const Trash = ({ size }: P) => <S size={size}><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></S>;
 export const Out = ({ size }: P) => <S size={size}><path d="M9.5 3H13v10H9.5M6.5 5L3.5 8l3 3M3.5 8H10" /></S>;
 export const Lock = ({ size }: P) => <S size={size}><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></S>;
+export const Person = ({ size }: P) => <S size={size}><circle cx="8" cy="5.5" r="2.6" /><path d="M3 13.5a5 5 0 0 1 10 0" /></S>;
+export const Gear = ({ size }: P) => <S size={size}><circle cx="8" cy="8" r="2" /><path d="M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10.8l-1.4 1.4" /></S>;
 export const People = ({ size }: P) => <S size={size}><circle cx="6" cy="5.5" r="2.3" /><path d="M2 13a4 4 0 0 1 8 0M10.6 3.5a2.2 2.2 0 0 1 0 4.1M11.8 9.4A4 4 0 0 1 14 13" /></S>;
 export const Edit = ({ size }: P) => <S size={size} sw={1.5}><path d="M10.5 2.5l3 3L6 13H3v-3z" /></S>;
 export const Move = ({ size }: P) => <S size={size}><path d="M2 4.5V12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H8L6.5 3.5H3a1 1 0 0 0-1 1z" /><path d="M6.5 9.3h4M9 7.5l1.7 1.8L9 11" /></S>;

@@ -1,12 +1,14 @@
 // Views of a database: saved filters, sorting and grouping. A view is one flat key on the database's Y.Map,
-//   w:<view> = JSON { name, n, f: [{ c, op, v }], fa, fg: [{ a, f: [{ c, op, v }] }], s: [{ c, d }], g, k, b, p, d, x }
+//   w:<view> = JSON { name, n, f: [{ c, op, v }], fa, fg: [{ a, f: [{ c, op, v }] }], s: [{ c, d }], g, k, b, p, d, x, o, h, e }
 // so two devices adding or changing different views never overwrite each other (the same view changed on both keeps the
 // later change, as for a column). `c` is a column id, or NAME for the row's title; `fa` is true when rows need to match
 // any of the filters rather than all (a view saved before there was a choice has none, so it's still all), and `fg` are
 // groups of filters, each matching all or (`a`) any of its own; `d` is true for descending; `g` is
 // the column rows are grouped by. `k` is how the view is laid out (a table, a board or a gallery), `b` the choice column a
 // board has its columns from, `p` the columns shown on a board's, gallery's or list's cards, and `d` the date column a
-// calendar places entries by, and `x` the columns a table hides. A view only changes what's
+// calendar places entries by, `x` the columns a table hides, and `o` the order it
+// has its columns in, once they're dragged. `h` is what a board or gallery hides, as { <column>: [<group>] } for each column
+// it has been grouped by ('' for no value), and `e` is true when a board leaves out its empty columns. A view only changes what's
 // shown (and, dragging a card to another board column or a calendar entry to another day, the one value of that card):
 // rows are never added or removed.
 import type * as Y from 'yjs';
@@ -62,8 +64,10 @@ export const LAYOUT_LABEL: Record<Layout, string> = { table: 'Table', board: 'Bo
 /** `by`: the board's column ('' for the first choice column); `fields`: the columns shown on cards (null for the first few);
  *  `date`: the calendar's date column ('' or missing for the first one). */
 /** `any`: rows match any of the filters and groups rather than all. */
-/** `hidden`: the columns a table leaves out (a row's page still lists them). */
-export interface View { id: string; name: string; filters: Filter[]; any: boolean; groups: FilterGroup[]; sorts: Sort[]; group: string; kind: Layout; by: string; fields: string[] | null; date?: string; hidden?: string[] }
+/** `hidden`: the columns a table leaves out (a row's page has its own); `order`: the ids of all its columns in its own
+ *  order (empty or missing until they're dragged: the database's; a column added since comes last). */
+/** `off`: the board columns or gallery groups left out, by the column they're from; `noEmpty`: a board's empty columns are too. */
+export interface View { id: string; name: string; filters: Filter[]; any: boolean; groups: FilterGroup[]; sorts: Sort[]; group: string; kind: Layout; by: string; fields: string[] | null; date?: string; hidden?: string[]; order?: string[]; off?: Record<string, string[]>; noEmpty?: boolean }
 export interface Group { key: string; label: string; rows: Row[] }
 
 const parse = (v: unknown): Record<string, unknown> | null => {
@@ -75,6 +79,9 @@ const entry = (tree: Y.Doc, id: string): Entry | undefined => notesOf(tree).get(
 
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const toFilters = (x: unknown): Filter[] => list(x).flatMap((f) => { const y = f as Partial<Filter>; return y && typeof y.c === 'string' && isOp(y.op) ? [{ c: y.c, op: y.op, v: String(y.v ?? '') }] : []; });
+
+const toOff = (x: unknown): Record<string, string[]> => (x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).map(([c, ks]) => [c, list(ks).filter((k): k is string => typeof k === 'string')])) : {});
 
 function toView(id: string, o: Record<string, unknown>): View {
   return {
@@ -89,6 +96,9 @@ function toView(id: string, o: Record<string, unknown>): View {
     fields: Array.isArray(o.p) ? o.p.filter((x): x is string => typeof x === 'string') : null,
     date: typeof o.d === 'string' ? o.d : '',
     hidden: Array.isArray(o.x) ? o.x.filter((x): x is string => typeof x === 'string') : [],
+    order: Array.isArray(o.o) ? o.o.filter((x): x is string => typeof x === 'string') : [],
+    off: toOff(o.h),
+    noEmpty: o.e === true,
   };
 }
 
@@ -115,17 +125,19 @@ const orderOf = (m: Entry | undefined) => {
   return Math.max(Date.now(), last + 1);
 };
 
+const anyOff = (v: View) => Object.values(v.off ?? {}).some((ks) => ks.length > 0);
+
 /** Saves a view's settings, creating it if need be. The plain table is saved under a fixed id, so it's made once however many devices change it. */
 export function saveView(tree: Y.Doc, db: string, v: View) {
   const m = entry(tree, db);
   if (!m) return;
   const cur = parse(m.get(`w:${v.id}`));
-  m.set(`w:${v.id}`, JSON.stringify({ n: cur ? cur.n : v.id === DEFAULT_VIEW ? 0 : orderOf(m), name: v.name, f: v.filters, ...filterKeys(v), s: v.sorts, g: v.group, k: v.kind, b: v.by, p: v.fields ?? undefined, d: v.date || undefined, x: v.hidden?.length ? v.hidden : undefined }));
+  m.set(`w:${v.id}`, JSON.stringify({ n: cur ? cur.n : v.id === DEFAULT_VIEW ? 0 : orderOf(m), name: v.name, f: v.filters, ...filterKeys(v), s: v.sorts, g: v.group, k: v.kind, b: v.by, p: v.fields ?? undefined, d: v.date || undefined, x: v.hidden?.length ? v.hidden : undefined, o: v.order?.length ? v.order : undefined, h: anyOff(v) ? v.off : undefined, e: v.noEmpty || undefined }));
 }
 
 export function addView(tree: Y.Doc, db: string, name: string, from?: View): string {
   const id = newId().slice(0, 8);
-  saveView(tree, db, { id, name, filters: from?.filters ?? [], any: from?.any ?? false, groups: from?.groups ?? [], sorts: from?.sorts ?? [], group: from?.group ?? '', kind: from?.kind ?? 'table', by: from?.by ?? '', fields: from?.fields ?? null, date: from?.date ?? '', hidden: from?.hidden ?? [] });
+  saveView(tree, db, { id, name, filters: from?.filters ?? [], any: from?.any ?? false, groups: from?.groups ?? [], sorts: from?.sorts ?? [], group: from?.group ?? '', kind: from?.kind ?? 'table', by: from?.by ?? '', fields: from?.fields ?? null, date: from?.date ?? '', hidden: from?.hidden ?? [], order: from?.order ?? [], off: from?.off ?? {}, noEmpty: from?.noEmpty ?? false });
   return id;
 }
 
@@ -263,8 +275,24 @@ export function arrange(rows: Row[], cols: Column[], view: View, keep = ''): Gro
   return keys.map((k) => ({ key: k, label: label(k), rows: buckets.get(k)! }));
 }
 
-/** The columns a table view shows, in order: all but those it hides. */
-export const tableColumns = (cols: Column[], view: View) => cols.filter((c) => !view.hidden?.includes(c.id));
+/** Every column in a table view's own order, those it hides too. */
+export function viewColumns(cols: Column[], view: View): Column[] {
+  if (!view.order?.length) return cols;
+  const at = new Map(view.order.map((id, i) => [id, i]));
+  return cols.map((c, i) => ({ c, n: at.get(c.id) ?? at.size + i })).sort((a, b) => a.n - b.n).map((x) => x.c);
+}
+
+/** The columns a table view shows, in its order: all but those it hides. */
+export const tableColumns = (cols: Column[], view: View) => viewColumns(cols, view).filter((c) => !view.hidden?.includes(c.id));
+
+/** Puts a column just before or after another in one table view; other views and rows' pages keep their order. */
+export function moveInView(tree: Y.Doc, db: string, view: View, cols: Column[], id: string, target: string, after: boolean) {
+  const all = viewColumns(cols, view).map((c) => c.id);
+  if (id === target || !all.includes(id) || !all.includes(target)) return;
+  const order = all.filter((x) => x !== id);
+  order.splice(order.indexOf(target) + (after ? 1 : 0), 0, id);
+  saveView(tree, db, { ...view, order });
+}
 
 /** Hides a column in a view, or shows it again. */
 export function hideColumn(tree: Y.Doc, db: string, view: View, col: string, hide: boolean) {
@@ -273,7 +301,7 @@ export function hideColumn(tree: Y.Doc, db: string, view: View, col: string, hid
 }
 
 /** Whether a view changes what's shown. */
-export const isPlain = (v: View) => !filterCount(v) && !v.sorts.length && !v.group && !v.hidden?.length;
+export const isPlain = (v: View) => !filterCount(v) && !v.sorts.length && !v.group && !v.hidden?.length && !anyOff(v) && !v.noEmpty;
 
 // ---------- boards and galleries ----------
 
@@ -283,13 +311,33 @@ export function boardColumn(cols: Column[], view: View): Column | undefined {
   return choices.find((c) => c.id === view.by) ?? choices[0];
 }
 
-export interface Lane { key: string; label: string; rows: Row[] }
 
 /** A board's columns: one for each option of the column (also when no row has it), then the rows without a value. */
-export function lanes(rows: Row[], col: Column, view: View, cols: Column[], keep = ''): Lane[] {
+export function lanes(rows: Row[], col: Column, view: View, cols: Column[], keep = ''): Group[] {
   const rest = arrange(rows, cols, { ...view, group: '' }, keep)[0].rows;
   const of = (k: string) => rest.filter((r) => (r.values.get(col.id) ?? '') === k);
   return [...col.options.map((o) => ({ key: o.id, label: o.name || 'Untitled', rows: of(o.id) })), { key: '', label: 'No value', rows: of('') }];
+}
+
+/** What a board or a gallery is split into, and the column that does it: a board's columns, a gallery's groups, the
+ *  hidden ones too. No column when a gallery isn't grouped, or a board has no choice column. */
+export function splitOf(rows: Row[], cols: Column[], view: View): { by?: Column; groups: Group[] } {
+  const by = view.kind === 'board' ? boardColumn(cols, view) : colOf(cols, view.group);
+  if (!by) return { groups: [] };
+  return { by, groups: view.kind === 'board' ? lanes(rows, by, view, cols) : arrange(rows, cols, view) };
+}
+
+/** Whether a view hides a board column or a gallery group. */
+export const isOff = (view: View, col: string, key: string) => !!view.off?.[col]?.includes(key);
+
+/** The board columns or gallery groups a view shows: all but those hidden and, if a board leaves them out, the empty ones. */
+export const shownGroups = (groups: Group[], col: string, view: View) =>
+  groups.filter((g) => !isOff(view, col, g.key) && !(view.kind === 'board' && view.noEmpty && !g.rows.length));
+
+/** Hides board columns or gallery groups in a view, or shows them again. Their rows aren't changed. */
+export function hideGroups(tree: Y.Doc, db: string, view: View, col: string, keys: string[], hide: boolean) {
+  const rest = (view.off?.[col] ?? []).filter((k) => !keys.includes(k));
+  saveView(tree, db, { ...view, off: { ...view.off, [col]: hide ? [...rest, ...keys] : rest } });
 }
 
 /** The columns shown on a card: those chosen, or the first few; never the board's own column, which the lane says. */
