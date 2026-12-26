@@ -136,6 +136,13 @@ notes copied (in links, mentions, relation keys, a database's entry template) ar
 editing the original meanwhile changes only the original. **Templates** are the pages inside a note of kind `templates`;
 if two devices each make one before they meet, both are read.
 
+## The demo in the browser
+
+`npm run build:demo` builds the same app with `src/demo/` in it, which other builds leave out. There, `src/demo/server.ts`
+answers the app's requests to `/api` and `/auth` inside the page, from records it keeps in IndexedDB, and passes changes
+between tabs as PocketBase does between devices. `Sync` and `Files` don't know the difference. It answers only what the
+app asks today and refuses anything else, so a new collection, filter or request needs adding there too.
+
 ## Formats
 
 An older build's editor deletes any kind of block it doesn't know as soon as it opens a note holding one, and that

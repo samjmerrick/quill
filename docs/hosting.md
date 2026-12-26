@@ -166,7 +166,22 @@ old address.
 
 ## A demo
 
-Sample notes, open to anyone without signing in. It needs an empty data folder, so use another folder, or another
+There are two, both with sample notes and no signing in.
+
+### In each visitor's browser
+
+For a public site. It needs no server: `npm run build:demo` makes a folder of files, `dist-demo/`, for any static host. What a
+visitor writes, files too, is kept in their own browser, so visitors never see each other's and none of it reaches you.
+**Demo**, at the top, says so, and **Start again** brings the sample notes back. Nobody can be invited to a workspace, and
+agents can't connect.
+
+- Give it a name of its own, not a folder of another site.
+- Every path that isn't a file should answer with `index.html`. `404.html` is a copy of it, for hosts that only have that.
+- `VITE_GET_QUILL=https://example.com npm run build:demo` sets where **Get Quill** leads. This repository, unless set.
+
+### On a server
+
+Everyone is signed in to the same account, so they see each other's changes. It needs an empty data folder, so use another folder, or another
 project name:
 
 ```sh
