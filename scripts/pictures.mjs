@@ -1,5 +1,5 @@
 // Makes the pictures in docs/images/: the banner and social preview from docs/images/banner.html, and the screenshots from
-// a Quill of its own with sample data in it.
+// a Quill of its own with sample data in it. The last is website/page.png: the same note without its cover.
 //   npm run build && npm run pictures
 // Needs a Chromium (CHROME_BIN, or the one Playwright has downloaded), and the fonts Roboto and Noto Color Emoji to come out the same.
 import { execFileSync, spawn } from 'node:child_process';
@@ -52,6 +52,21 @@ async function shots(device, colorScheme, pages) {
   await context.close();
 }
 
+async function forWebsite() {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 760 }, deviceScaleFactor: 1.5, colorScheme: 'light', locale: 'en-GB' });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.locator('.side-link', { hasText: 'Allotment' }).last().click();
+  await page.locator('.db').first().waitFor();
+  await page.mouse.move(700, 100);
+  await page.getByText('Change', { exact: true }).click();
+  await page.getByText('Remove', { exact: true }).click();
+  await page.mouse.move(600, 5);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: join(root, 'website/page.png') });
+  await context.close();
+}
+
 try {
   await drawn('banner.png', 732, 206, 2560 / 732);
   await drawn('social.png', 640, 320, 2, '#social');
@@ -63,6 +78,7 @@ try {
     await shots('computer', look, [['page', 'Allotment', '.db'], ['board', 'Books', '.db'], ['whiteboard', 'Kitchen ideas', '.wb']]);
     await shots('phone', look, [['phone', 'Allotment', '.db']]);
   }
+  await forWebsite();
 } finally {
   await browser.close();
   server.kill('SIGTERM');

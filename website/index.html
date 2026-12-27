@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quill: notes that stay the same on every device</title>
+<meta name="description" content="Quill is an open-source notes app you host yourself. Write on your computer and it shows on your phone as you type, even after time offline.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Quill">
+<meta property="og:description" content="An open-source notes app you host yourself. Live on every device, even offline.">
+<!--address-->
+<link rel="canonical" href="WEBSITE_URL/">
+<meta property="og:url" content="WEBSITE_URL/">
+<meta property="og:image" content="WEBSITE_URL/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<!--/address-->
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap">
+  <nav aria-label="Main">
+    <a class="name" href="./">Quill</a>
+    <div>
+      <a href="https://github.com/samjmerrick/quill/blob/main/docs/guide.md">Guide</a>
+      <a href="#run">Hosting</a>
+      <a href="https://github.com/samjmerrick/quill">GitHub</a>
+    </div>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="written">
+      <h1>Notes that stay the same on every device, even offline</h1>
+      <!-- A pen that has just drawn the line under the headline. -->
+      <div class="line" aria-hidden="true"><svg viewBox="-1 -40 31 40"><g transform="rotate(35)"><path d="M0 -48C9 -39 13.5 -29 13.5 -20.5L5 -7L0 0L-5 -7L-13.5 -20.5C-13.5 -29 -9 -39 0 -48Z" fill="currentColor"/><path d="M0 -25.5V-1.5" stroke="#fff" stroke-width="1.1"/><circle cy="-26.5" r="2.6" fill="#fff"/></g></svg></div>
+    </div>
+    <p>Quill is an open-source notes app you host yourself. Write on your computer and it shows on your phone as you type.</p>
+    <div class="buttons">
+      <!--demo-->
+      <a class="button" href="DEMO_URL">Try the demo</a>
+      <!--/demo-->
+      <a class="button plain" href="#run">Host your own</a>
+    </div>
+    <img src="page.png" width="1800" height="1140" alt="A note about an allotment in Quill, with a to-do list, a callout and a table of what to plant. The other notes are listed at the side.">
+  </section>
+
+  <section>
+    <h2>Lists, databases and whiteboards, all made of the same pages</h2>
+    <div class="two">
+      <figure>
+        <img src="board-light.png" width="1800" height="960" loading="lazy" alt="A database of books shown as a board, with columns for to read, reading and done.">
+        <figcaption><h3>Databases</h3><p>See the same rows as a table, board, gallery, calendar or list, with filters, relations, rollups and formulas.</p></figcaption>
+      </figure>
+      <figure>
+        <img src="whiteboard-light.png" width="1800" height="960" loading="lazy" alt="A whiteboard with three stickies joined to a shape, and a page beside them.">
+        <figcaption><h3>Whiteboards</h3><p>Stickies, shapes and connectors, with your pages and databases on the board beside them.</p></figcaption>
+      </figure>
+    </div>
+    <div class="four">
+      <div><h3>Markdown as you type</h3><p>Or press / for to-dos, toggles, callouts, columns, equations, images and files.</p></div>
+      <div><h3>Pages inside pages</h3><p>To any depth, with links, mentions, favourites, templates and search.</p></div>
+      <div><h3>Workspaces to share</h3><p>Invite people to the notes you choose. Everything else is private to you.</p></div>
+      <div><h3>Open to agents, if you say so</h3><p>Claude and other MCP clients can read and write your notes. You allow each one, and can disconnect it at any time.</p></div>
+    </div>
+  </section>
+
+  <section id="run">
+    <div class="two">
+      <div>
+        <h2>Run it on a machine of yours</h2>
+        <p>You need Docker with Compose. In an empty folder, run these, then open <code>localhost:8000</code> and enter the setup code from the log. That makes the owner’s account.</p>
+        <p>To use Quill from your phone, put it behind HTTPS. The <a href="https://github.com/samjmerrick/quill/blob/main/docs/hosting.md">hosting guide</a> shows how.</p>
+      </div>
+      <div class="commands">
+        <pre>curl -O https://raw.githubusercontent.com/<wbr>samjmerrick/quill/<wbr>main/<wbr>docker-compose.yml
+docker compose up -d
+docker compose logs quill</pre>
+        <button type="button" hidden>Copy the commands</button>
+      </div>
+    </div>
+    <div class="four">
+      <div><h3>Everything in one folder</h3><p>Notes, files and accounts sit in <code>/data</code>. Moving to another machine means taking one backup with you.</p></div>
+      <div><h3>A copy every night</h3><p>Quill keeps the last three backups, and you can go back to any of them.</p></div>
+      <div><h3>No outside requests</h3><p>The app loads its fonts and code from your server, and asks nothing of anyone else’s.</p></div>
+      <div><h3>Your notes come out</h3><p>Download a page or whiteboard as Markdown whenever you like.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="two">
+      <div>
+        <h2>Help make it better</h2>
+        <p>Quill is new and small. Bug reports, ideas and pull requests all count.</p>
+      </div>
+      <div class="ways">
+        <div><h3><a href="https://github.com/samjmerrick/quill">Open the repository</a></h3><p>TypeScript, Yjs and PocketBase, under the MIT licence.</p></div>
+        <div><h3><a href="https://github.com/samjmerrick/quill/issues">Open an issue</a></h3><p>Say what broke, or what you wish it did.</p></div>
+        <div><h3><a href="https://github.com/samjmerrick/quill/blob/main/CONTRIBUTING.md">Read the contributing guide</a></h3><p>How to build it, test it, and the first rule: never lose writing.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div>
+    <span>Quill, free under the MIT licence</span>
+    <div>
+      <a href="https://github.com/samjmerrick/quill/releases">Releases</a>
+      <a href="https://github.com/samjmerrick/quill/blob/main/docs/agents.md">Agents</a>
+      <a href="https://github.com/samjmerrick/quill/blob/main/SECURITY.md">Report a security problem</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const button = document.querySelector('.commands button');
+if (navigator.clipboard) {
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const label = button.textContent;
+    try {
+      await navigator.clipboard.writeText(document.querySelector('.commands pre').textContent);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Select the text to copy it';
+    }
+    button.disabled = true;
+    setTimeout(() => { button.textContent = label; button.disabled = false; }, 2000);
+  });
+}
+</script>
+</body>
+</html>
