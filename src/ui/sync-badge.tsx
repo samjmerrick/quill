@@ -1,12 +1,18 @@
 // Whether this device's notes are up to date with the others. It stays still while you type: sending each change
 // takes well under a second, so it only says "Saving…" when changes have waited longer than SLOW.
 import { useEffect, useState } from 'preact/hooks';
+import { DEMO } from '../demo/demo';
+import { DemoMark } from '../demo/mark';
 import type { Session } from '../lib/session';
 import { Cloud, CloudOff } from './icons';
 
 const SLOW = 4000;
 
-export function SyncBadge({ s, text }: { s: Session; text?: boolean }) {
+type Props = { s: Session; text?: boolean };
+/** The demo in the browser has nothing to be in sync with. */
+export const SyncBadge = DEMO ? (_: Props) => <DemoMark /> : Badge;
+
+function Badge({ s, text }: Props) {
   const st = s.sync.status;
   const since = s.sync.unsentSince;
   const [, tick] = useState(0);

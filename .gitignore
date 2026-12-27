@@ -4,3 +4,4 @@ pb_data
 test-results
 failed-*.png
 dist-server
+dist-demo

@@ -3,6 +3,7 @@
 node_modules
 dist
 dist-server
+dist-demo
 pb_data
 test
 docs

@@ -25,6 +25,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - run: npm run build:demo
       - run: npm test
       - run: npm run test:session
       - run: npm run third-party -- --check

@@ -10,6 +10,7 @@ You need Node.js 22.18 or later, and Docker for the image.
 ```sh
 npm ci
 npm run build                      # typecheck, build the app to dist/ and the server and its commands to dist-server/
+npm run build:demo                 # the demo that needs no server, to dist-demo/
 npm test                           # logic tests
 npm run test:session               # signing in (session/, shared with other apps)
 npm run test:sync                  # devices, people and agents against a throwaway Quill
@@ -33,7 +34,7 @@ rules to keep to, for people as much as for coding agents. The first: never lose
 - After adding or updating a package, run `npm run third-party`, which lists licences in
   [THIRD_PARTY.md](THIRD_PARTY.md).
 - `npm run build && npm run pictures` makes the pictures in `docs/images/` again, from the sample data
-  (`server/sample-data.ts`). Use only invented notes and names, there and in tests.
+  (`src/agent/sample.ts`). Use only invented notes and names, there and in tests.
 
 ## Releases
 

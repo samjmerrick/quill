@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   changePassword, deleteAccount, disconnectAgent, managesAccounts, passwordLink, readAgents, readPerson, setManages, signOut, type Agents, type Person as Account,
 } from '../lib/account';
+import { DEMO } from '../demo/demo';
 import { pb } from '../lib/pb';
 import { navigate } from '../lib/router';
 import { useSpaces, type Spaces } from '../lib/spaces';
@@ -204,6 +205,7 @@ function AccountPane({ go }: { go: (to: At) => void }) {
     setBusy(true);
     try { await signOut(); } catch { toast('Couldn’t sign out. Try again once you’re connected.'); setBusy(false); }
   };
+  if (DEMO) return <><Who name={name} email="" /><p class="people-hint">The demo has no account: your notes are kept in this browser only.</p></>;
   return (
     <>
       <Who name={name} email={email} sub={managesAccounts() ? 'Owner of this Quill' : ''} />
@@ -317,7 +319,7 @@ function NewPane({ spaces, go }: { spaces: Spaces; go: (to: At) => void }) {
   return (
     <form class="set-form" onSubmit={(e) => void make(e)}>
       <label class="set-label">Name<input ref={input} class="field" maxLength={100} value={name} onInput={(e) => setName(e.currentTarget.value)} /></label>
-      <p class="people-hint">Only you are in it until you invite people.</p>
+      <p class="people-hint">{DEMO ? 'Nobody can be invited in the demo.' : 'Only you are in it until you invite people.'}</p>
       <div class="set-btns"><button type="submit" class="btn pri" disabled={busy || !name.trim()}>Create workspace</button></div>
     </form>
   );
@@ -382,7 +384,7 @@ function WorkspacePane({ spaces, w, go }: { spaces: Spaces; w: Workspace; go: (t
         </>
       )}
       <h3>People</h3>
-      {w.mine && (
+      {w.mine && !DEMO && (
         <form class="people-add" onSubmit={(e) => void add(e)}>
           <input class="field" type="email" required placeholder="Invite by email address" aria-label="Email address to invite" value={email} onInput={(e) => setEmail(e.currentTarget.value)} />
           <button type="submit" class="btn pri" disabled={busy || !email.trim()}>Invite</button>
@@ -406,7 +408,7 @@ function WorkspacePane({ spaces, w, go }: { spaces: Spaces; w: Workspace; go: (t
       <Err text={err} />
       <p class="people-hint">
         Everyone here can see and edit every note in {w.name}. Your private notes stay yours.
-        {w.mine && ' Quill doesn’t send an email: they see the invitation when they sign in with that address. For someone new here, get a link to pass on.'}
+        {DEMO ? ' Nobody can be invited in the demo.' : w.mine && ' Quill doesn’t send an email: they see the invitation when they sign in with that address. For someone new here, get a link to pass on.'}
       </p>
       <div class="set-btns">
         {w.mine && <button type="button" class="btn danger" onClick={drop}>Delete workspace…</button>}

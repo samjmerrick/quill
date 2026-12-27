@@ -6,13 +6,14 @@ explains sync, storage and permissions; `docs/hosting.md` running it; `docs/agen
 ## Commands
 
 - `npm run build` typechecks (`noUnusedLocals`) and builds the app and its server (`server/`).
+- `npm run build:demo` builds the demo that needs no server (`src/demo/`) to `dist-demo/`.
 - `npm test` runs the logic tests (no PocketBase).
 - `docker build -t quill-dev .` builds the image; `node test/image.mjs quill-dev` sets it up, restarts and restores it.
 - `npm run test:sync` runs devices, people and agents against a throwaway Quill (the last build, or `QUILL_IMAGE`): live
   typing, offline merging, snapshots, deleting, privacy, workspaces, invitations, OAuth. `-- -t "^workspaces"` runs one part.
 - `npm run test:session` runs the tests of `session/`.
 - `npm run third-party` rewrites `THIRD_PARTY.md` after a package or PocketBase changes (CI checks it); `npm run build && npm run pictures` the
-  pictures in `docs/images/`, from `server/sample-data.ts`.
+  pictures in `docs/images/`, from the sample notes (`src/agent/sample.ts`).
 - `npm run build && npm run test:e2e` drives a computer and a phone in Chromium (`CHROME_BIN`, or Playwright's).
   `SHOTS=<dir>` keeps screenshots; a failure saves `failed-*.png`.
 
@@ -41,6 +42,8 @@ explains sync, storage and permissions; `docs/hosting.md` running it; `docs/agen
 - A record belongs to a person or to a workspace (`src/lib/workspaces.ts`, the only code that talks to
   `quill_workspaces` and `quill_members`). Every home has a document called `tree`, so every request for notes says which
   home it means (`homeFilter`).
+- `src/demo/server.ts` stands in for PocketBase in the demo: a new collection, or a filter or request it doesn't know, is
+  added there with a test in `test/demo.test.ts`.
 - Rows in `quill_updates` are never edited. Only delete rows that have been merged into a snapshot written after
   reading the newest snapshots (see `compact`).
 - The collection rules in `pocketbase/migrations/` are the only permission model for notes. Never edit an applied migration;

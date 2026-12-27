@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build -c vite.server.config.ts",
+    "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo && cp dist-demo/index.html dist-demo/404.html",
     "start": "node dist-server/main.js",
     "test": "vitest run",
     "test:session": "node --test session/test/*.test.js",
