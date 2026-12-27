@@ -82,6 +82,10 @@ up.
   that one.
 - Pages are listed by title until they're dragged into an order, which is kept on every device. Pages added later go
   after them.
+- Above the pages, the sidebar has your **Favourites** (**Add to favourites** in a note's ⋯ menu, or the star at its
+  top) and **Recents**, the last five pages you opened, without the one open now. Recents are the same on all your
+  devices, each workspace has its own, and nobody else sees yours.
+- Click **Favourites**, **Recents** or **Notes** to close or open that part. Each device remembers what's closed.
 - Drag the sidebar's right edge to make it wider, or double-click it to reset. The width is kept on each device.
 - A note's ⋯ menu has **Turn into ▸** (page, database or whiteboard) and **Move into…**. New pages, databases and
   whiteboards are made from the note itself: `/` in its text, a board's tools, a database's **New**.

@@ -7,6 +7,7 @@ import type * as Y from 'yjs';
 import { tidyMarkdown } from './markdown';
 import { describeRow, isRow } from './databases';
 import { CONTENT, readTree, title, TREE } from './notes';
+import { RECENTS } from './recents';
 import { richExtensions } from './rich';
 import { headingsOfJson } from './rich-blocks';
 import { BOARD, boardMarkdown, WHITEBOARD } from './whiteboard';
@@ -61,6 +62,7 @@ export function describe(tree: Y.Doc) {
       walk('', 0);
       return { title: 'Pages', markdown: lines.join('\n') };
     }
+    if (key === RECENTS) return { title: 'Recents', markdown: '' };
     return { title: title(readTree(tree).notes.get(key)), markdown: noteMarkdown(key, doc, tree) };
   };
 }

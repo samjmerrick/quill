@@ -9,6 +9,7 @@ import type { Session } from '../lib/session';
 import { DRAG, noteItems } from './actions';
 import { openMenu } from './overlay';
 import { SideIcon } from './page-icon';
+import { SectionHead, useShut } from './side-section';
 import { Star } from './page-glyphs';
 
 export const toggleFavourite = (s: Session, n: Note) => (n.fav !== undefined ? removeFavourite(s.treeDoc, n.id) : addFavourite(s.treeDoc, n.id));
@@ -29,6 +30,7 @@ export function Favourites({ s, current }: { s: Session; current: string }) {
   const list = favourites(s.read);
   const [drag, setDrag] = useState<{ id: string; before: string } | null>(null);
   const [overAdd, setOverAdd] = useState(false);
+  const [shut, toggle] = useShut('Favourites');
   const live = useRef<(() => void) | null>(null);
   useEffect(() => () => live.current?.(), []);
   if (!list.length) return null;
@@ -86,7 +88,7 @@ export function Favourites({ s, current }: { s: Session; current: string }) {
 
   // A page dragged from the tree is added where it's dropped.
   const dropIn = {
-    onDragOver: (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'link'; setOverAdd(true); } },
+    onDragOver: (e: DragEvent) => { if (e.dataTransfer?.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverAdd(true); } },
     onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOverAdd(false); },
     onDrop: (e: DragEvent) => {
       setOverAdd(false);
@@ -102,8 +104,8 @@ export function Favourites({ s, current }: { s: Session; current: string }) {
 
   return (
     <div class={`favs${overAdd ? ' drop' : ''}`} {...dropIn}>
-      <div class="side-label">Favourites</div>
-      <div class="fav-list" role="list" aria-label="Favourites">
+      <SectionHead name="Favourites" shut={shut} toggle={toggle} />
+      {!shut && <div class="fav-list" role="list" aria-label="Favourites">
         {list.map((n) => (
           <div key={n.id} role="listitem" data-fav={n.id}
             class={`side-it note fav${current === n.id ? ' on' : ''}${drag?.id === n.id ? ' dragging' : ''}${drag && drag.id !== n.id && drag.before === n.id ? ' fav-before' : ''}`}
@@ -117,7 +119,7 @@ export function Favourites({ s, current }: { s: Session; current: string }) {
           </div>
         ))}
         {drag && drag.before === '' && <div class="fav-end" />}
-      </div>
+      </div>}
     </div>
   );
 }

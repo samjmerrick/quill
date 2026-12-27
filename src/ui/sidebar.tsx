@@ -2,7 +2,8 @@
 // faint indentation guides. A note with pages inside it opens and closes (remembered per device). Drag a note onto
 // another to put it inside (onto a database, to make it a row), above or below one to put it there (the order is kept,
 // lib/order.ts), or onto "Notes" to bring it to the top level. Its right edge drags to make it wider or narrower
-// (remembered per device). On a phone it slides in over the page.
+// (remembered per device). On a phone it slides in over the page. Above the tree are the favourites and the pages opened
+// last; each of the three closes from its heading, and they scroll together.
 //
 // A page opened to see what's inside closes again when you go to a page that isn't it or inside it. A database opens to
 // list its views; picking one opens the database with that view.
@@ -14,6 +15,8 @@ import { navigate, notePath, type Route } from '../lib/router';
 import { useSession, type Session } from '../lib/session';
 import { canMove, DRAG, dragProps, dropProps, moveTo, newWhiteboard, noteItems } from './actions';
 import { Favourites } from './favourites';
+import { Recents } from './recents';
+import { SectionHead, useShut } from './side-section';
 import { newNoteHere, newPage } from './page-actions';
 import { newNotesParent } from '../lib/pages';
 import { SideIcon } from './page-icon';
@@ -39,6 +42,7 @@ export function Sidebar({ route, drawer }: { route: Route; drawer?: boolean }) {
   const t = s.read;
   const [open, setOpen] = useState(loadOpen);
   const [overTop, setOverTop] = useState(false);
+  const [shut, toggleShut] = useShut('Notes');
   const [width, setWidth] = useState(loadWidth);
   const resize = (e: PointerEvent) => {
     if (e.button !== 0) return;
@@ -96,11 +100,16 @@ export function Sidebar({ route, drawer }: { route: Route; drawer?: boolean }) {
       <button type="button" class="side-it" onClick={() => newWhiteboard(s, '')}>
         <WhiteboardIcon size={14} /><span>New whiteboard</span>
       </button>
-      <Favourites s={s} current={current} />
-      <div class={`side-label${overTop ? ' drop' : ''}`} {...dropProps(s, '', setOverTop)}>Notes</div>
-      <nav class="tree" aria-label="Notes">
-        <Level s={s} parent="" shown={shown} toggle={toggle} current={current} />
-      </nav>
+      <div class="side-scroll">
+        <Favourites s={s} current={current} />
+        <Recents s={s} current={current} />
+        <SectionHead name="Notes" shut={shut} toggle={toggleShut} over={overTop} drop={dropProps(s, '', setOverTop)} />
+        {!shut && (
+          <nav class="tree" aria-label="Notes">
+            <Level s={s} parent="" shown={shown} toggle={toggle} current={current} />
+          </nav>
+        )}
+      </div>
       <a href="/trash" class={`side-it faint${route.name === 'trash' ? ' on' : ''}`} onClick={(e) => { e.preventDefault(); navigate('/trash'); }}>
         <Trash size={14} /><span>Trash</span>
       </a>

@@ -12,6 +12,7 @@ import { appendLink, children, copyText, CONTENT, createNote, notesOf, noteText,
 import { backlinks, refsOf } from '../src/lib/backlinks';
 import { addFavourite, duplicate, favourites, moveFavourite, removeFavourite, setIcon } from '../src/lib/pages';
 import { addView, calendarColumn, hideGroups, lanes, moveCard, moveToDay, NAME, placeByDay, saveView, viewIn, viewsOf } from '../src/lib/views';
+import { noteOpened, RECENTS, recents } from '../src/lib/recents';
 import { openStore } from '../src/lib/store';
 import { Files, openFileStore, usedBy, usedFiles, usedInText } from '../src/lib/files';
 import { FORMAT, Sync, type SyncOptions } from '../src/lib/sync';
@@ -417,6 +418,32 @@ describe('sync', () => {
           && t.notes.get(x)?.icon === '🏔️' && t.notes.get(y)?.icon === '📚' && t.notes.get(z)?.title === 'Z renamed';
       });
     }
+  });
+
+  it('keeps pages opened on two devices, one of them offline, in recents', async () => {
+    const email = await person();
+    const a = await device(email);
+    const b = await device(email);
+    const [x, y, z] = ['X', 'Y', 'Z'].map((t) => createNote(a.sync.doc(TREE), '', t));
+    const list = (d: { sync: Sync }) => recents(d.sync.doc(RECENTS), '', readTree(d.sync.doc(TREE))).map((n) => n.title).join('');
+    noteOpened(a.sync.doc(RECENTS), '', x, 1000);
+    await until('b shows it, live', () => list(b) === 'X');
+
+    const idb = b.idb;
+    await b.sync.stop();
+    let online = false;
+    const off = await device(email, idb, { online: () => online });
+    noteOpened(off.sync.doc(RECENTS), '', y, 2000);
+    await off.sync.saveNow();
+    noteOpened(a.sync.doc(RECENTS), '', z, 3000);
+    await until('a sent', () => !a.sync.unsent);
+    await off.sync.stop();
+    online = true;
+    const back = await device(email, idb, { compactAfterMs: 1 });
+    for (const d of [a, back]) await until('both, newest first', () => list(d) === 'ZYX');
+    await sleep(20);
+    await back.sync.compact();
+    expect(list(await device(email))).toBe('ZYX');
   });
 
   it('keeps option colours, column and row order, type changes and icons from two devices, one of them offline', async () => {
@@ -1095,6 +1122,20 @@ describe('workspaces', () => {
     const fresh = await device(emails[0], undefined, home);
     expect(text(fresh.sync, id)).toBe('start middle end');
     expect(titles(fresh.sync)).toEqual(['Shopping']);
+  });
+
+  it('keeps what someone opened in a workspace to themselves', async () => {
+    const { emails, bob, ws, home } = await shared();
+    const inWs = await device(emails[0], undefined, home);
+    const id = createNote(inWs.sync.doc(TREE), '', 'Plans');
+    const own = await device(emails[0]); // Ann's private notes, where the app keeps them
+    noteOpened(own.sync.doc(RECENTS), ws.id, id);
+    await until('sent', () => !own.sync.unsent && !inWs.sync.unsent);
+    const phone = await device(emails[0], undefined, { compactAfterMs: 1 });
+    await sleep(20);
+    expect(recents(phone.sync.doc(RECENTS), ws.id, readTree(inWs.sync.doc(TREE))).map((n) => n.title)).toEqual(['Plans']);
+    await phone.sync.compact();
+    for (const c of ['quill_updates', 'quill_docs']) expect((await bob.collection(c).getFullList(H)).filter((r) => r.key === RECENTS)).toEqual([]);
   });
 
   it('keeps private notes and a workspace’s apart, on one connection, snapshots and deleting included', async () => {
