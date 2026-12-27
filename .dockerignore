@@ -2,9 +2,11 @@
 .github
 node_modules
 dist
+dist-website
 dist-server
 pb_data
 test
 docs
 test-results
 failed-*.png
+website

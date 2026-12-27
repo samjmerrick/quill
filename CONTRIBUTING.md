@@ -34,6 +34,7 @@ rules to keep to, for people as much as for coding agents. The first: never lose
   [THIRD_PARTY.md](THIRD_PARTY.md).
 - `npm run build && npm run pictures` makes the pictures in `docs/images/` again, from the sample data
   (`server/sample-data.ts`). Use only invented notes and names, there and in tests.
+- The public webpage is in [website/](website/README.md), apart from the app.
 
 ## Releases
 

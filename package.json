@@ -15,6 +15,7 @@
     "test:sync": "node scripts/with-quill.mjs vitest run --config vitest.sync.config.ts",
     "test:e2e": "node scripts/with-quill.mjs node scripts/e2e.mjs",
     "third-party": "node scripts/third-party.mjs",
+    "build:website": "node scripts/website.mjs",
     "pictures": "node scripts/pictures.mjs"
   },
   "dependencies": {

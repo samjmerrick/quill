@@ -12,7 +12,8 @@ explains sync, storage and permissions; `docs/hosting.md` running it; `docs/agen
   typing, offline merging, snapshots, deleting, privacy, workspaces, invitations, OAuth. `-- -t "^workspaces"` runs one part.
 - `npm run test:session` runs the tests of `session/`.
 - `npm run third-party` rewrites `THIRD_PARTY.md` after a package or PocketBase changes (CI checks it); `npm run build && npm run pictures` the
-  pictures in `docs/images/`, from `server/sample-data.ts`.
+  pictures in `docs/images/` and `website/page.png`, from `server/sample-data.ts`.
+- `npm run build:website` puts the public webpage (`website/`) together in `dist-website/`; `website/README.md` has its addresses.
 - `npm run build && npm run test:e2e` drives a computer and a phone in Chromium (`CHROME_BIN`, or Playwright's).
   `SHOTS=<dir>` keeps screenshots; a failure saves `failed-*.png`.
 
